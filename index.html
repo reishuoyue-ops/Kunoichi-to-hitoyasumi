@@ -1,1 +1,182 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fff8eb"><link rel="preload" as="image" href="image/start-cutscene.png"><title>くのいちと、ひとやすみ</title><link rel="stylesheet" href="css/style.css"></head><body><header><h1><img class="home-logo" src="image/title-logo.png" alt="くのいちと、ひとやすみ。"></h1><div class="bgm-controls"><button type="button" data-bgm-mute aria-pressed="true">BGM ON</button><input data-bgm-volume type="range" min="0" max="100" value="45" aria-label="BGM音量"></div></header><main class="stage" id="stage" role="button" tabindex="0" aria-label="くのいちに話しかける"><canvas id="canvas" width="1024" height="1024"></canvas><div id="question" aria-hidden="true">？</div></main><footer><p id="hint" aria-live="polite">読み込み中…</p><div class="character-select" role="group" aria-label="キャラ選択"><button id="select-red" aria-pressed="true">りんね</button><button id="select-blue" aria-pressed="false">さくら</button><button id="select-green" aria-pressed="false">ゆうぎり</button><button id="select-yuzu" aria-pressed="false">ゆず</button></div><p id="characterInfo">手裏剣 · 威力Lv.2まで · 神力蓄積2倍（ボス除く）</p><button id="start" type="button">スタート</button><table class="records" aria-label="キャラ別の最高記録"><thead><tr><th>キャラ</th><th>最高スコア</th><th>最多ボス討伐</th></tr></thead><tbody><tr><th>りんね</th><td id="record-red-score">0</td><td><span id="record-red-bosses">0</span>体</td></tr><tr><th>さくら</th><td id="record-blue-score">0</td><td><span id="record-blue-bosses">0</span>体</td></tr><tr><th>ゆうぎり</th><td id="record-green-score">0</td><td><span id="record-green-bosses">0</span>体</td></tr><tr><th>ゆず</th><td id="record-yuzu-score">0</td><td><span id="record-yuzu-bosses">0</span>体</td></tr></tbody></table><p class="credits">©️音読さん　©️効果音ラボ</p></footer><section id="game" hidden aria-label="手裏剣防衛ゲーム"><div class="gamebar"><strong>手裏剣の防衛線</strong><div class="bgm-controls"><button type="button" data-bgm-mute aria-pressed="true">BGM ON</button><input data-bgm-volume type="range" min="0" max="100" value="45" aria-label="BGM音量"></div><div><button id="pause">一時停止</button> <button id="home">戻る</button></div></div><div class="hud"><span id="lives" aria-label="残りライフ">♥♥♥</span><span id="score">00000</span><span id="level">Lv.1</span><span id="wave">難度 1</span></div><div class="playfield"><span id="divineMeter" class="sr-only" role="progressbar" aria-label="神力の蓄積" aria-valuemin="0" aria-valuemax="5000" aria-valuenow="0"></span><canvas id="battle" width="480" height="720" tabindex="0" aria-label="左右にドラッグして移動。手裏剣は自動発射。HP3。通常敵の突破で1、ボスの突破で2ダメージ。"></canvas><div id="pauseHelp" hidden role="region" aria-labelledby="pauseHelpTitle"><div class="pause-help-card"><h2 id="pauseHelpTitle">一時停止</h2><p class="instructions">ドラッグ・マウス・左右キーで移動 ／ 自動連射<br>HP3 · 通常突破1／ボス突破2ダメージ · ボス撃破で強化<br>敵HP：基本値＋⌊難度÷10⌋<br>難度：600点ごとに上昇 ／ 通常5点・重装15点・紫盾と僧侶10点・ボス500点<br>青：蛇行 ／ 黄土：斜行 ／ 赤：加速 ／ 銀：重装 ／ 紫盾：基本HP3・被ダメージ−3（最低1）・命中可能数2消費<br>白と緑の僧侶：紫盾の後方に出現。基本HP2・半径80pxの自身以外を毎秒1回復（重複なし）</p><p class="instructions">神力：5,000点分の蓄積で1獲得（最大2）。りんねはボス以外の撃破時の蓄積2倍（ボスは1倍）。爆裂玉は1、ライフ1回復は1消費。<br>ゆず：直撃1→2→3＋爆発は攻撃力＋1（攻撃力1固定）。命中でクナイ消滅。爆発半径50→80→110→140px。弾数強化で0.1秒間隔の最大3連射。爆発は攻撃力＋1で中心2→3→4ダメージ。僧侶は爆発ダメージ無効（直撃は有効）。敵の中心までの距離が半径の⅓以内は100%、⅔以内は75%、外縁は50%（距離減衰後に端数切り上げ）。直撃した敵への爆発は100%（僧侶を除く）。別の爆発は重複し、紫盾の軽減は直撃・爆発へ個別適用し、直撃・爆発とも軽減後に倍率適用。<br>「再開」またはEscキーでゲームに戻る</p></div></div><div id="bomCutin" hidden aria-hidden="true"><img src="image/bom-cutin.png" alt=""><strong>BOM</strong></div><div id="upgrade" hidden role="dialog" aria-modal="true" aria-labelledby="upgradeTitle"><h2 id="upgradeTitle">手裏剣を強化</h2><p>ひとつ選ぶとゲーム再開</p><button id="up-pierce"><strong>貫通強化</strong><span id="value-pierce"></span><small>+1ごとに、さらに1体を貫通</small></button><button id="up-count"><strong>手裏剣増加</strong><span id="value-count"></span><small>同時に投げる手裏剣を1枚追加</small></button><button id="up-power"><strong>威力増加</strong><span id="value-power"></span><small>1発のダメージを1増加</small></button><button id="up-rate"><strong>連射速度</strong><span id="value-rate"></span><small>発射間隔を短縮（自動では上昇しない）</small></button><p>神力：初期0・最大2。5,000点で1獲得。爆裂玉は1、回復は1消費。満タン中は蓄積停止。</p></div><div id="intro" hidden tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="introTitle"><h2 id="introTitle" aria-live="assertive">Ready</h2><img src="image/start-cutscene.png" alt="手裏剣を構える、戦闘前のくのいち"></div><div id="result" hidden role="dialog" aria-modal="true" aria-labelledby="resultTitle"><h2 id="resultTitle">GAME OVER</h2><img src="image/gameover-cutscene.png" alt="包帯がほどけ、戦いで傷ついたくのいち"><p id="finalScore"></p><div class="cut-actions"><button id="retry">もう一度</button><button id="resultHome" class="cut-home">戻る</button></div></div></div><footer class="game-footer"><img class="battle-logo" src="image/title-logo.png" alt="くのいちと、ひとやすみ。"><button id="bomb" type="button" disabled aria-label="爆裂玉 神力1消費" title="通常敵を一掃・ボスの残りHPを半分にする"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M20 9l3-3 3 3-3 3" fill="currentColor"/><circle cx="14" cy="20" r="10" fill="currentColor"/><path d="M25 6c0-3 3-4 4-2M28 2l1 2 2-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 17c1-2 3-3 5-3" fill="none" stroke="#a1475d" stroke-width="2" stroke-linecap="round"/></svg><span>爆裂玉</span><small>神力1</small></button><button id="heal" type="button" disabled title="神力1でライフを1回復。ライフ満タン時は使用不可" aria-label="ライフ1回復 神力1消費"><span aria-hidden="true">♥</span><span>回復</span><small>神力1</small></button></footer></section><script src="js/characters.js"></script><script src="js/assets-cache.js"></script><script src="js/engine.js"></script><script src="js/bgm.js"></script><script src="js/records.js"></script><script src="js/game.js"></script><script src="js/idle-renderer.js"></script></body></html>
+<!doctype html>
+<html lang="ja"
+  ><head
+    ><meta charset="utf-8" /><meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover" /><meta
+      name="theme-color"
+      content="#fff8eb" /><link rel="preload" as="image" href="image/start-cutscene.png" /><title
+      >くのいちと、ひとやすみ</title
+    ><link rel="stylesheet" href="css/style.css" /></head
+  ><body
+    ><header
+      ><h1><img class="home-logo" src="image/title-logo.png" alt="くのいちと、ひとやすみ。" /></h1
+      ><div class="bgm-controls"
+        ><button type="button" data-bgm-mute aria-pressed="true">BGM ON</button
+        ><input
+          data-bgm-volume
+          type="range"
+          min="0"
+          max="100"
+          value="45"
+          aria-label="BGM音量" /></div></header
+    ><main class="stage" id="stage" role="button" tabindex="0" aria-label="くのいちに話しかける"
+      ><canvas id="canvas" width="1024" height="1024"></canvas
+      ><div id="question" aria-hidden="true">？</div></main
+    ><footer
+      ><p id="hint" aria-live="polite">読み込み中…</p
+      ><div class="character-select" role="group" aria-label="キャラ選択"
+        ><button id="select-red" aria-pressed="true">りんね</button
+        ><button id="select-blue" aria-pressed="false">さくら</button
+        ><button id="select-green" aria-pressed="false">ゆうぎり</button
+        ><button id="select-yuzu" aria-pressed="false">ゆず</button></div
+      ><p id="characterInfo">手裏剣 · 威力Lv.2まで · 神力蓄積2倍（ボス除く）</p
+      ><button id="start" type="button">スタート</button
+      ><table class="records" aria-label="キャラ別の最高記録"
+        ><thead
+          ><tr><th>キャラ</th><th>最高スコア</th><th>最多ボス討伐</th></tr></thead
+        ><tbody
+          ><tr
+            ><th>りんね</th><td id="record-red-score">0</td
+            ><td><span id="record-red-bosses">0</span>体</td></tr
+          ><tr
+            ><th>さくら</th><td id="record-blue-score">0</td
+            ><td><span id="record-blue-bosses">0</span>体</td></tr
+          ><tr
+            ><th>ゆうぎり</th><td id="record-green-score">0</td
+            ><td><span id="record-green-bosses">0</span>体</td></tr
+          ><tr
+            ><th>ゆず</th><td id="record-yuzu-score">0</td
+            ><td><span id="record-yuzu-bosses">0</span>体</td></tr
+          ></tbody
+        ></table
+      ><p class="credits">©️音読さん　©️効果音ラボ</p></footer
+    ><section id="game" hidden aria-label="手裏剣防衛ゲーム"
+      ><div class="gamebar"
+        ><strong>手裏剣の防衛線</strong
+        ><div class="bgm-controls"
+          ><button type="button" data-bgm-mute aria-pressed="true">BGM ON</button
+          ><input
+            data-bgm-volume
+            type="range"
+            min="0"
+            max="100"
+            value="45"
+            aria-label="BGM音量" /></div
+        ><div><button id="pause">一時停止</button> <button id="home">戻る</button></div></div
+      ><div class="hud"
+        ><span id="lives" aria-label="残りライフ">♥♥♥</span><span id="score">00000</span
+        ><span id="level">Lv.1</span><span id="wave">難度 1</span></div
+      ><div class="playfield"
+        ><span
+          id="divineMeter"
+          class="sr-only"
+          role="progressbar"
+          aria-label="神力の蓄積"
+          aria-valuemin="0"
+          aria-valuemax="5000"
+          aria-valuenow="0"
+        ></span
+        ><canvas
+          id="battle"
+          width="480"
+          height="720"
+          tabindex="0"
+          aria-label="左右にドラッグして移動。手裏剣は自動発射。HP3。通常敵の突破で1、ボスの突破で2ダメージ。"
+        ></canvas
+        ><div id="pauseHelp" hidden role="region" aria-labelledby="pauseHelpTitle"
+          ><div class="pause-help-card"
+            ><h2 id="pauseHelpTitle">一時停止</h2
+            ><p class="instructions"
+              >ドラッグ・マウス・左右キーで移動 ／ 自動連射<br />HP3 · 通常突破1／ボス突破2ダメージ
+              · ボス撃破で強化<br />敵HP：基本値＋⌊難度÷10⌋<br />難度：600点ごとに上昇 ／
+              通常5点・重装15点・紫盾と僧侶10点・ボス500点<br />青：蛇行 ／ 黄土：斜行 ／ 赤：加速
+              ／ 銀：重装 ／ 紫盾：基本HP3・被ダメージ−3（最低1）・命中可能数2消費<br />白と緑の僧侶：紫盾の後方に出現。基本HP2・半径80pxの自身以外を毎秒1回復（重複なし）</p
+            ><p class="instructions"
+              >神力：5,000点分の蓄積で1獲得（最大2）。りんねはボス以外の撃破時の蓄積2倍（ボスは1倍）。爆裂玉は1、ライフ1回復は1消費。<br />ゆず：直撃1→2→3＋爆発は攻撃力＋1（攻撃力1固定）。命中でクナイ消滅。爆発半径50→80→110→140px。弾数強化で0.1秒間隔の最大3連射。爆発は攻撃力＋1で中心2→3→4ダメージ。僧侶は爆発ダメージ無効（直撃は有効）。敵の中心までの距離が半径の⅓以内は100%、⅔以内は75%、外縁は50%（距離減衰後に端数切り上げ）。直撃した敵への爆発は100%（僧侶を除く）。別の爆発は重複し、紫盾の軽減は直撃・爆発へ個別適用し、直撃・爆発とも軽減後に倍率適用。<br />「再開」またはEscキーでゲームに戻る</p
+            ></div
+          ></div
+        ><div id="bomCutin" hidden aria-hidden="true"
+          ><img src="image/bom-cutin.png" alt="" /><strong>BOM</strong></div
+        ><div id="upgrade" hidden role="dialog" aria-modal="true" aria-labelledby="upgradeTitle"
+          ><h2 id="upgradeTitle">手裏剣を強化</h2><p>ひとつ選ぶとゲーム再開</p
+          ><button id="up-pierce"
+            ><strong>貫通強化</strong><span id="value-pierce"></span
+            ><small>+1ごとに、さらに1体を貫通</small></button
+          ><button id="up-count"
+            ><strong>手裏剣増加</strong><span id="value-count"></span
+            ><small>同時に投げる手裏剣を1枚追加</small></button
+          ><button id="up-power"
+            ><strong>威力増加</strong><span id="value-power"></span
+            ><small>1発のダメージを1増加</small></button
+          ><button id="up-rate"
+            ><strong>連射速度</strong><span id="value-rate"></span
+            ><small>発射間隔を短縮（自動では上昇しない）</small></button
+          ><p
+            >神力：初期0・最大2。5,000点で1獲得。爆裂玉は1、回復は1消費。満タン中は蓄積停止。</p
+          ></div
+        ><div
+          id="intro"
+          hidden
+          tabindex="-1"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="introTitle"
+          ><h2 id="introTitle" aria-live="assertive">Ready</h2
+          ><img src="image/start-cutscene.png" alt="手裏剣を構える、戦闘前のくのいち" /></div
+        ><div id="result" hidden role="dialog" aria-modal="true" aria-labelledby="resultTitle"
+          ><h2 id="resultTitle">GAME OVER</h2
+          ><img src="image/gameover-cutscene.png" alt="包帯がほどけ、戦いで傷ついたくのいち" /><p
+            id="finalScore"
+          ></p
+          ><div class="cut-actions"
+            ><button id="retry">もう一度</button
+            ><button id="resultHome" class="cut-home">戻る</button></div
+          ></div
+        ></div
+      ><footer class="game-footer"
+        ><img
+          class="battle-logo"
+          src="image/title-logo.png"
+          alt="くのいちと、ひとやすみ。"
+        /><button
+          id="bomb"
+          type="button"
+          disabled
+          aria-label="爆裂玉 神力1消費"
+          title="通常敵を一掃・ボスの残りHPを半分にする"
+          ><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+            <path d="M20 9l3-3 3 3-3 3" fill="currentColor" />
+            <circle cx="14" cy="20" r="10" fill="currentColor" />
+            <path
+              d="M25 6c0-3 3-4 4-2M28 2l1 2 2-1"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+            <path
+              d="M8 17c1-2 3-3 5-3"
+              fill="none"
+              stroke="#a1475d"
+              stroke-width="2"
+              stroke-linecap="round"
+            /></svg
+          ><span>爆裂玉</span><small>神力1</small></button
+        ><button
+          id="heal"
+          type="button"
+          disabled
+          title="神力1でライフを1回復。ライフ満タン時は使用不可"
+          aria-label="ライフ1回復 神力1消費"
+          ><span aria-hidden="true">♥</span><span>回復</span><small>神力1</small></button
+        ></footer
+      ></section
+    ><script src="js/characters.js"></script
+    ><script src="js/assets-cache.js"></script
+    ><script src="js/engine.js"></script
+    ><script src="js/bgm.js"></script
+    ><script src="js/records.js"></script
+    ><script src="js/game.js"></script
+    ><script src="js/idle-renderer.js"></script></body
+></html>
