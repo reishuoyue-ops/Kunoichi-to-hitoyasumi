@@ -5,9 +5,12 @@
       this.reset();
     }
 
-    reset(character = "red") {
+    reset(character = 'red') {
       Object.assign(this, {
         character,
+        fumaHeld: false,
+        fumaReleasePending: false,
+        fumaResumeAt: 0,
         burstDelay: null,
         burstRemaining: 0,
         time: 0,
@@ -38,7 +41,7 @@
         paused: false,
         bossActive: false,
         pendingBoss: null,
-        notice: "防衛開始",
+        notice: '防衛開始',
         noticeTime: 2,
         flash: 0
       });
@@ -56,8 +59,26 @@
       if (this.difficulty() < 8) {
         return 0;
       } else {
-        return Math.min(0.28, 0.04 + (this.difficulty() - 8) * 0.015);
+        return Math.min(.25, .04 + (this.difficulty() - 8) * .015);
       }
+    }
+
+    enemySpawnRates() {
+      const difficulty = this.difficulty();
+      if (difficulty === 1) return { normal: 1 };
+      if (difficulty === 2) return { normal: .22, weaver: .78 };
+
+      const t = this.difficultyTime();
+      const armored = Math.min(.25, .05 + (difficulty - 3) * .03);
+      const blocker = this.blockerChance();
+      const runner = difficulty < 4 ? 0 : Math.max(.08, .20 - blocker);
+      // Preserve the agreed transition of weavers through difficulties 3–7.
+      const previousArmor = Math.min(.32, .18 + (t - 40) / 650);
+      const weaver = Math.min(.30, Math.max(.20, .52 - previousArmor));
+      const diagonal = Math.min(difficulty === 3 ? .48 : .28,
+        Math.max(0, 1 - armored - blocker - runner - weaver));
+      const normal = Math.max(0, 1 - armored - blocker - runner - weaver - diagonal);
+      return { blocker, armored, runner, diagonal, weaver, normal };
     }
 
     announce(s) {
@@ -68,18 +89,15 @@
     spawnEnemy(boss = false, options = {}) {
       const t = this.difficultyTime();
       const roll = this.random();
-      let type = options.type || "normal";
+      let type = options.type || 'normal';
       if (!boss && !options.type) {
-        if (roll < this.blockerChance()) {
-          type = "blocker";
-        } else if (t >= 40 && roll >= 1 - Math.min(0.32, 0.18 + (t - 40) / 650)) {
-          type = "armored";
-        } else if (t >= 45 && roll < 0.2) {
-          type = "runner";
-        } else if (t >= 28 && roll < 0.48) {
-          type = "diagonal";
-        } else if (t >= 12 && roll < 0.78) {
-          type = "weaver";
+        let cumulative = 0;
+        for (const [candidate, probability] of Object.entries(this.enemySpawnRates())) {
+          cumulative += probability;
+          if (roll < cumulative) {
+            type = candidate;
+            break;
+          }
         }
       }
       const x = options.x ?? (boss ? 240 : 45 + this.random() * 390);
@@ -96,19 +114,19 @@
       if (boss) {
         speed = Math.min(22, 10 + this.bosses * 2);
       } else {
-        speed = Math.min(78, 30 + t * 0.24) + this.random() * 10;
+        speed = Math.min(78, 30 + t * .24) + this.random() * 10;
       }
       const bonus = Math.floor(this.difficulty() / 10);
       let baseHp;
       if (boss) {
         baseHp = hp;
-      } else if (type === "armored") {
+      } else if (type === 'armored') {
         baseHp = armorHp;
-      } else if (type === "blocker") {
+      } else if (type === 'blocker') {
         baseHp = 3;
-      } else if (type === "priest") {
+      } else if (type === 'priest') {
         baseHp = 2;
-      } else if (type === "runner") {
+      } else if (type === 'runner') {
         baseHp = 1;
       } else {
         baseHp = hp;
@@ -129,21 +147,21 @@
         x,
         baseX: x,
         y: options.y ?? -35,
-        r: boss ? 37 : type === "armored" ? 21 : 16,
+        r: boss ? 37 : type === 'armored' ? 21 : 16,
         hp: enemyHp,
         max: enemyMax,
         boss,
         type,
-        speed: type === "armored" ? speed * 0.58 : type === "blocker" ? speed * 0.5 : speed,
+        speed: type === 'armored' ? speed * .58 : type === 'blocker' ? speed * .5 : speed,
         age: 0,
-        vx: (this.random() < 0.5 ? -1 : 1) * (35 + Math.min(40, t * 0.25)),
+        vx: (this.random() < .5 ? -1 : 1) * (35 + Math.min(40, t * .25)),
         phase: this.random() * 6.28
       });
-      if (!boss && type === "blocker") {
+      if (!boss && type === 'blocker') {
         const shield = this.enemies[this.enemies.length - 1];
         this.enemies.push({
           ...shield,
-          type: "priest",
+          type: 'priest',
           y: shield.y - 50,
           hp: 2 + bonus,
           max: 2 + bonus,
@@ -154,7 +172,7 @@
         const returning = !!this.pendingBoss;
         this.pendingBoss = null;
         this.bossActive = true;
-        this.announce(returning ? "ボス再出現（HP引継ぎ）" : "ボス出現");
+        this.announce(returning ? 'ボス再出現（HP引継ぎ）' : 'ボス出現');
       }
     }
 
@@ -170,22 +188,22 @@
       const start = 70 + this.random() * 90;
       for (let i = 0; i < count; i++) {
         this.spawnEnemy(false, {
-          type: t >= 60 && i === 0 ? "armored" : "diagonal",
+          type: t >= 100 && i === 0 ? 'armored' : 'diagonal',
           x: start + i * spacing,
           y: -35 - i * 36
         });
       }
-      this.announce("編隊接近！");
+      this.announce('編隊接近！');
     }
 
     moveEnemy(e, dt) {
       e.age = (e.age || 0) + dt;
       let multiplier = 1;
-      if (e.type === "runner" && e.age > 1.2) {
+      if (e.type === 'runner' && e.age > 1.2) {
         const cycle = (e.age - 1.2) % 2.8;
         multiplier = (() => {
-          if (cycle < 0.5) {
-            return 0.55;
+          if (cycle < .5) {
+            return .55;
           } else if (cycle < 1.3) {
             return 2.2;
           } else {
@@ -195,10 +213,10 @@
       }
       e.y += e.speed * dt * multiplier;
       if (e.boss) {
-        e.x = 240 + Math.sin(this.time * (1.2 + Math.min(0.8, this.bosses * 0.12))) * (125 + Math.min(35, this.bosses * 5));
-      } else if (e.type === "weaver") {
+        e.x = 240 + Math.sin(this.time * (1.2 + Math.min(.8, this.bosses * .12))) * (125 + Math.min(35, this.bosses * 5));
+      } else if (e.type === 'weaver') {
         e.x = Math.max(22, Math.min(458, e.baseX + Math.sin(e.age * 2.1 + e.phase) * 55));
-      } else if (e.type === "diagonal") {
+      } else if (e.type === 'diagonal') {
         e.x += e.vx * dt;
         if (e.x < 22) {
           e.x = 22;
@@ -212,19 +230,11 @@
     }
 
     upgradeLevel(kind) {
-      return this[kind] - (["count", "power"].includes(kind) ? 1 : 0);
+      return this[kind] - (['count', 'power'].includes(kind) ? 1 : 0);
     }
 
     upgradeCap(kind) {
-      if (this.character === "yuzu") {
-        return {
-          pierce: 3,
-          count: 3,
-          power: 3,
-          rate: 1
-        } [kind];
-      }
-      if (this.character === "green") {
+      if (this.character === 'fuma') {
         return {
           pierce: 2,
           count: 3,
@@ -232,16 +242,32 @@
           rate: 1
         } [kind];
       }
-      if (kind === "rate" && this.character === "blue") {
+      if (this.character === 'yuzu') {
+        return {
+          pierce: 3,
+          count: 3,
+          power: 3,
+          rate: 1
+        } [kind];
+      }
+      if (this.character === 'green') {
+        return {
+          pierce: 2,
+          count: 3,
+          power: 4,
+          rate: 1
+        } [kind];
+      }
+      if (kind === 'rate' && this.character === 'blue') {
         return 3;
       }
-      if (kind === "power") {
-        if (this.character === "blue") {
+      if (kind === 'power') {
+        if (this.character === 'blue') {
           return 2;
         } else {
           return 3;
         }
-      } else if (kind === "count") {
+      } else if (kind === 'count') {
         return 3;
       } else {
         return 2;
@@ -249,7 +275,7 @@
     }
 
     maxed() {
-      return ["pierce", "count", "power", "rate"].every(k => this[k] === this.upgradeCap(k));
+      return ['pierce', 'count', 'power', 'rate'].every(k => this[k] === this.upgradeCap(k));
     }
 
     chooseUpgrade(kind) {
@@ -265,17 +291,26 @@
       this[kind] += 1;
       this.level++;
       this.upgradePending = false;
-      this.announce((this.character === "yuzu" ? {
-        pierce: "爆発範囲",
-        count: "クナイ数",
-        power: "爆発威力",
-        rate: "連射速度"
-      } [kind] : this.character === "green" && kind === "count" ? "衝撃波の範囲" : {
-        pierce: "貫通",
-        count: "手裏剣数",
-        power: "威力",
-        rate: "連射速度"
-      } [kind]) + " 強化！");
+      if (this.character === 'fuma') {
+        this.cancelFumaInput();
+        this.fumaResumeAt = this.time + .30;
+      }
+      this.announce((this.character === 'fuma' ? {
+        pierce: '飛翔',
+        count: 'サイズ',
+        power: '威力',
+        rate: '構え速度'
+      } [kind] : this.character === 'yuzu' ? {
+        pierce: '爆発範囲',
+        count: 'クナイ数',
+        power: '爆発威力',
+        rate: '連射速度'
+      } [kind] : this.character === 'green' && kind === 'count' ? '衝撃波の範囲' : {
+        pierce: '貫通',
+        count: '手裏剣数',
+        power: '威力',
+        rate: '連射速度'
+      } [kind]) + ' 強化！');
       return true;
     }
 
@@ -293,20 +328,20 @@
         }
       }
       this.enemies = this.enemies.filter(e => e.hp > 0);
-      this.cutIn = 0.9;
-      this.bombFlash = 0.55;
-      this.announce("爆裂玉！");
+      this.cutIn = .9;
+      this.bombFlash = .55;
+      this.announce('爆裂玉！');
       return true;
     }
 
     fireInterval() {
-      if (this.character === "yuzu") {
-        return [0.6, 0.5][this.rate];
+      if (this.character === 'yuzu') {
+        return [.60, .50][this.rate];
       }
-      if (this.character === "green") {
-        return [0.7, 0.6][this.rate];
+      if (this.character === 'green') {
+        return [.70, .60][this.rate];
       }
-      return (this.character === "blue" ? [0.7, 0.6, 0.5, 0.4] : [0.4, 0.32, 0.24])[this.rate];
+      return (this.character === 'blue' ? [.70, .60, .50, .40] : [.40, .32, .24])[this.rate];
     }
 
     explosionRadius() {
@@ -318,7 +353,7 @@
     }
 
     hitsEnemy(b, e) {
-      if (b.weapon === "wave") {
+      if (b.weapon === 'wave') {
         return Math.hypot(Math.max(0, Math.abs(b.x - e.x) - b.halfWidth), b.y - e.y) < e.r + 7;
       } else {
         return Math.hypot(b.x - e.x, b.y - e.y) < e.r + 7;
@@ -326,13 +361,17 @@
     }
 
     fire() {
-      if (this.character === "green") {
+      if (this.character === 'fuma') {
+        this.updateFumaInput();
+        return;
+      }
+      if (this.character === 'green') {
         this.bullets.push({
           x: this.player,
           y: 620,
           vx: 0,
           vy: -460,
-          weapon: "wave",
+          weapon: 'wave',
           halfWidth: this.waveHalfWidth(),
           power: this.power,
           remaining: 2 + 2 * this.pierce,
@@ -341,33 +380,221 @@
         return;
       }
       let n;
-      if (this.character === "blue") {
+      if (this.character === 'blue') {
         n = 2;
-      } else if (this.character === "yuzu") {
+      } else if (this.character === 'yuzu') {
         n = 1;
       } else {
         n = this.count;
       }
       for (let i = 0; i < n; i++) {
-        const angle = (i - (n - 1) / 2) * (this.character === "yuzu" ? 0.07 : this.character === "blue" ? 0.1 : 0.14);
+        const angle = (i - (n - 1) / 2) * (this.character === 'yuzu' ? .07 : this.character === 'blue' ? .10 : .14);
         this.bullets.push({
           x: this.player,
           y: 620,
           vx: Math.sin(angle) * 320,
           vy: -Math.cos(angle) * 460,
-          weapon: this.character === "yuzu" ? "explosive" : this.character === "blue" ? "kunai" : "shuriken",
-          power: this.character === "yuzu" ? 1 : this.power,
-          explosionMultiplier: this.character === "yuzu" ? this.power : 1,
+          weapon: this.character === 'yuzu' ? 'explosive' : this.character === 'blue' ? 'kunai' : 'shuriken',
+          power: this.character === 'yuzu' ? 1 : this.power,
+          explosionMultiplier: this.character === 'yuzu' ? this.power : 1,
           explosionRadius: this.explosionRadius(),
           remaining: 1 + this.pierce,
           hits: new Set()
         });
       }
     }
+    // One persistent weapon: sweep once, then fly until it leaves the screen.
+    fumaDiameter() {
+      return [100, 150, 200][this.count - 1];
+    }
+
+    fumaSweepRadius() {
+      return 185;
+    }
+
+    fumaSpeed() {
+      return [180, 220, 260][this.pierce];
+    }
+
+    fumaTickInterval() {
+      return [12, 10, 8][this.pierce] / 60;
+    }
+
+    fumaSetInterval() {
+      return [.70, .50][this.rate];
+    }
+
+    setFumaHeld(held) {
+      if (this.character !== 'fuma') return;
+      if (this.over || this.paused || this.upgradePending || this.cutIn > 0) {
+        this.cancelFumaInput();
+        return;
+      }
+      const wasHeld = this.fumaHeld;
+      this.fumaHeld = !!held;
+      const flying = this.bullets.some(b => b.weapon === 'fuma' && b.phase === 'flight' && !b.dead);
+      if (wasHeld && !held && !flying && this.time + 1e-9 >= this.fumaResumeAt) this.fumaReleasePending = true;
+    }
+
+    cancelFumaInput() {
+      this.fumaHeld = false;
+      this.fumaReleasePending = false;
+      // Interruptions clear held/release input. A flying weapon remains; idle auto-fire resumes only when gameplay resumes.
+      this.bullets = this.bullets.filter(b => b.weapon !== 'fuma' || b.phase === 'flight');
+    }
+
+    updateFumaInput() {
+      if (this.time + 1e-9 < this.fumaResumeAt) {
+        this.fumaReleasePending = false;
+        return;
+      }
+      const weapon = this.bullets.find(b => b.weapon === 'fuma' && !b.dead);
+      if (weapon?.phase === 'flight') {
+        this.fumaReleasePending = false;
+        return;
+      }
+      if (this.fumaReleasePending) {
+        this.fumaReleasePending = false;
+        this.launchFuma();
+      } else if (!weapon) {
+        if (this.fumaHeld) {
+          this.startFuma();
+        } else {
+          this.launchFuma();
+        }
+      }
+    }
+
+    startFuma() {
+      const b = {
+        weapon: 'fuma',
+        phase: 'sweep',
+        leg: 'right',
+        age: 0,
+        radius: this.fumaDiameter() / 2,
+        power: this.power,
+        speed: this.fumaSpeed(),
+        tickInterval: this.fumaTickInterval(),
+        sweepHits: new Set(),
+        nextHits: new Map(),
+        dead: false
+      };
+      this.beginFumaLeg(b);
+      this.bullets.push(b);
+    }
+
+    beginFumaLeg(b) {
+      b.phase = 'sweep';
+      b.leg = 'right';
+      b.age = 0;
+      b.sweepHits.clear();
+      b.radius = this.fumaDiameter() / 2;
+      b.power = this.power;
+      const reach = this.fumaSweepRadius();
+      b.x = this.player - reach;
+      b.y = 620;
+      // Changing the orbit radius must not create a damaging connecting line.
+      b.previousX = b.x;
+      b.previousY = b.y;
+    }
+
+    launchFuma() {
+      this.bullets = this.bullets.filter(b => b.weapon !== 'fuma');
+      this.bullets.push({
+        weapon: 'fuma',
+        phase: 'flight',
+        age: 0,
+        x: this.player,
+        y: 620,
+        previousX: this.player,
+        previousY: 620,
+        radius: this.fumaDiameter() / 2,
+        power: this.power,
+        speed: this.fumaSpeed(),
+        tickInterval: this.fumaTickInterval(),
+        sweepHits: new Set(),
+        nextHits: new Map(),
+        dead: false
+      });
+    }
+
+    moveFuma(b, dt) {
+      b.previousX = b.x;
+      b.previousY = b.y;
+      if (b.phase === 'sweep') {
+        b.age = Math.min(.50, b.age + dt);
+        const progress = b.age / .50;
+        const angle = Math.PI + Math.PI * progress;
+        const reach = this.fumaSweepRadius();
+        b.x = this.player + Math.cos(angle) * reach;
+        b.y = 620 + Math.sin(angle) * reach;
+      } else if (b.phase === 'rest') {
+        b.age += dt;
+        b.x = this.player;
+        b.y = 620;
+        b.previousX = b.x;
+        b.previousY = b.y;
+      } else {
+        b.y -= b.speed * dt;
+        if (b.y + b.radius < 0) b.dead = true;
+      }
+    }
+
+    finishFumaPhase(b) {
+      if (b.phase === 'sweep' && b.age >= .50 - 1e-9) {
+        // One rightward sweep, then a harmless wait before starting again.
+        b.phase = 'rest';
+        b.age = 0;
+        b.x = this.player;
+        b.y = 620;
+        b.previousX = b.x;
+        b.previousY = b.y;
+      } else if (b.phase === 'rest' && b.age >= this.fumaSetInterval() - 1e-9 && this.fumaHeld) {
+        this.beginFumaLeg(b);
+      }
+    }
+
+    fumaTouches(b, e) {
+      const dx = b.x - b.previousX;
+      const dy = b.y - b.previousY;
+      const length = dx * dx + dy * dy;
+      let t;
+      if (length) {
+        t = Math.max(0, Math.min(1, ((e.x - b.previousX) * dx + (e.y - b.previousY) * dy) / length));
+      } else {
+        t = 0;
+      }
+      return Math.hypot(e.x - (b.previousX + t * dx), e.y - (b.previousY + t * dy)) <= e.r + b.radius;
+    }
+
+    hitFuma(b, e) {
+      if (b.phase === 'rest') return;
+      if (!this.fumaTouches(b, e)) {
+        return;
+      }
+      if (b.phase === 'sweep') {
+        if (b.sweepHits.has(e)) {
+          return;
+        }
+        b.sweepHits.add(e);
+      } else {
+        if (this.time + 1e-9 < (b.nextHits.get(e) ?? -Infinity)) {
+          return;
+        }
+        b.nextHits.set(e, this.time + b.tickInterval);
+      }
+      // Apply the damage multiplier after the normal attack/armor calculation.
+      e.hp -= this.hitDamage({
+        power: b.power
+      }, e) * 2;
+      if (e.hp <= 0) {
+        this.defeat(e);
+      }
+    }
 
     breach(e) {
       this.damage = Math.min(3, this.damage + (e.boss ? 2 : 1));
-      this.flash = 0.35;
+      this.flash = .35;
       if (e.boss) {
         this.pendingBoss = {
           hp: e.hp,
@@ -379,9 +606,9 @@
       e.hp = 0;
       if (this.damage >= 3) {
         this.over = true;
-        this.announce("GAME OVER");
+        this.announce('GAME OVER');
       } else {
-        this.announce((e.boss ? "ボス突破！ 2ダメージ" : "突破された！") + " 残りHP " + (3 - this.damage));
+        this.announce((e.boss ? 'ボス突破！ 2ダメージ' : '突破された！') + ' 残りHP ' + (3 - this.damage));
       }
     }
 
@@ -390,7 +617,7 @@
       if (this.divine >= 2) {
         return;
       }
-      this.divineProgress += this.character === "red" && !boss ? points * 2 : points;
+      this.divineProgress += this.character === 'red' && !boss ? points * 2 : points;
       while (this.divineProgress >= 5000 && this.divine < 2) {
         this.divineProgress -= 5000;
         this.divine++;
@@ -414,7 +641,7 @@
       }
       this.spendDivine(1);
       this.damage--;
-      this.announce("神力でライフ回復！");
+      this.announce('神力でライフ回復！');
       return true;
     }
 
@@ -437,12 +664,12 @@
           if (e === target || distance <= radius / 3) {
             falloff = 1;
           } else if (distance <= radius * 2 / 3) {
-            falloff = 0.75;
+            falloff = .75;
           } else {
-            falloff = 0.5;
+            falloff = .5;
           }
           let explosionDamage;
-          if (e.type === "priest") {
+          if (e.type === 'priest') {
             explosionDamage = 0;
           } else {
             explosionDamage = this.hitDamage({
@@ -459,14 +686,14 @@
         x,
         y,
         radius,
-        life: 0.35,
-        type: "explosion"
+        life: .35,
+        type: 'explosion'
       });
     }
 
     hitDamage(b, e) {
-      const impact = b.power * (b.weapon === "wave" ? 3 : 1);
-      if (e.type === "blocker") {
+      const impact = b.power * (b.weapon === 'wave' ? 3 : 1);
+      if (e.type === 'blocker') {
         return Math.max(1, impact - 3);
       } else {
         return impact;
@@ -474,7 +701,7 @@
     }
 
     defeat(e) {
-      this.addScore(e.boss ? 500 : e.type === "armored" ? 15 : e.type === "blocker" || e.type === "priest" ? 10 : 5, !!e.boss);
+      this.addScore(e.boss ? 500 : e.type === 'armored' ? 15 : e.type === 'blocker' || e.type === 'priest' ? 10 : 5, !!e.boss);
       if (e.boss) {
         this.bosses++;
         this.pendingBoss = null;
@@ -482,21 +709,21 @@
         this.nextBoss = this.time + 22;
         if (!this.maxed()) {
           this.upgradePending = true;
-          this.announce("強化を選択");
+          this.announce('強化を選択');
         } else {
-          this.announce("ボス撃破！");
+          this.announce('ボス撃破！');
         }
       }
       this.effects.push({
         x: e.x,
         y: e.y,
-        life: 0.35,
+        life: .35,
         boss: e.boss
       });
     }
 
     healNearby() {
-      const priests = this.enemies.filter(e => e.type === "priest" && e.hp > 0 && e.y + e.r >= 0 && e.y - e.r < 575);
+      const priests = this.enemies.filter(e => e.type === 'priest' && e.hp > 0 && e.y + e.r >= 0 && e.y - e.r < 575);
       for (const target of this.enemies) {
         if (target.hp <= 0 || target.hp >= target.max || target.y + target.r < 0 || target.y - target.r >= 575) {
           continue;
@@ -506,8 +733,8 @@
           this.effects.push({
             x: target.x,
             y: target.y,
-            life: 0.65,
-            type: "heal"
+            life: .65,
+            type: 'heal'
           });
         }
       }
@@ -517,7 +744,7 @@
       if (this.over || this.paused || this.upgradePending) {
         return;
       }
-      dt = Math.min(0.05, dt);
+      dt = Math.min(.05, dt);
       if (this.cutIn > 0) {
         this.cutIn = Math.max(0, this.cutIn - dt);
         return;
@@ -527,63 +754,77 @@
       this.flash = Math.max(0, this.flash - dt);
       this.bombFlash = Math.max(0, this.bombFlash - dt);
       this.player += (this.target - this.player) * Math.min(1, dt * 14);
-      if (this.burstDelay !== null) {
-        this.burstDelay -= dt;
-        if (this.burstDelay <= 1e-9) {
-          this.fire();
-          this.burstRemaining--;
-          if (this.burstRemaining > 0) {
-            this.burstDelay += this.character === "yuzu" ? 0.1 : 0.08;
-          } else {
-            this.burstDelay = null;
+      if (this.character === 'fuma') {
+        this.fire();
+      } else {
+        if (this.burstDelay !== null) {
+          this.burstDelay -= dt;
+          if (this.burstDelay <= 1e-9) {
+            this.fire();
+            this.burstRemaining--;
+            if (this.burstRemaining > 0) {
+              this.burstDelay += this.character === 'yuzu' ? .1 : .08;
+            } else {
+              this.burstDelay = null;
+            }
           }
         }
-      }
-      this.shot -= dt;
-      if (this.shot <= 0) {
-        this.fire();
-        if (this.character === "blue" || this.character === "yuzu") {
-          this.burstRemaining = this.count - 1;
-          this.burstDelay = (() => {
-            if (this.burstRemaining > 0) {
-              if (this.character === "yuzu") {
-                return 0.1;
+        this.shot -= dt;
+        if (this.shot <= 0) {
+          this.fire();
+          if (this.character === 'blue' || this.character === 'yuzu') {
+            this.burstRemaining = this.count - 1;
+            this.burstDelay = (() => {
+              if (this.burstRemaining > 0) {
+                if (this.character === 'yuzu') {
+                  return .1;
+                } else {
+                  return .08;
+                }
               } else {
-                return 0.08;
+                return null;
               }
-            } else {
-              return null;
-            }
-          })();
+            })();
+          }
+          this.shot += this.fireInterval() + (this.character === 'yuzu' ? .1 * (this.count - 1) : 0);
         }
-        this.shot += this.fireInterval() + (this.character === "yuzu" ? 0.1 * (this.count - 1) : 0);
       }
       this.spawn -= dt;
       if (this.spawn <= 0) {
         this.spawnEnemy();
-        this.spawn = Math.max(0.28, 1.15 - this.difficultyTime() * 0.007) * (this.bossActive ? 1.7 : 1);
+        this.spawn = Math.max(.28, 1.15 - this.difficultyTime() * .007) * (this.bossActive ? 1.7 : 1);
       }
       if (!this.bossActive && this.time >= this.nextBoss) {
         this.spawnEnemy(true);
       }
       if (this.time >= this.nextFormation && !this.bossActive) {
         this.formation();
-        this.nextFormation = this.time + Math.max(12, 22 - this.difficultyTime() * 0.035);
+        this.nextFormation = this.time + Math.max(12, 22 - this.difficultyTime() * .035);
       }
       for (const b of this.bullets) {
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
+        if (b.weapon === 'fuma') {
+          this.moveFuma(b, dt);
+        } else {
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+        }
       }
       for (const e of this.enemies.sort((a, b) => b.y - a.y)) {
         this.moveEnemy(e, dt);
         for (const b of this.bullets) {
+          if (b.weapon === 'fuma') {
+            if (!b.dead && e.hp > 0) {
+              this.hitFuma(b, e);
+            }
+            continue;
+          }
           if (!b.dead && e.hp > 0 && !b.hits.has(e) && this.hitsEnemy(b, e)) {
-            if (b.weapon === "explosive") {
+            if (b.weapon === 'explosive') {
               this.explode(b, e);
               continue;
             }
             b.hits.add(e);
-            b.remaining -= e.type === "blocker" ? 2 : 1;
+            b.remaining -= e.type === 'blocker' ? 2 : 1;
             b.dead = b.remaining <= 0;
             e.hp -= this.hitDamage(b, e);
             if (e.hp <= 0) {
@@ -601,6 +842,16 @@
           }
         }
       }
+      for (const b of this.bullets) {
+        if (b.weapon === 'fuma') {
+          this.finishFumaPhase(b);
+          for (const enemy of b.nextHits.keys()) {
+            if (enemy.hp <= 0) {
+              b.nextHits.delete(enemy);
+            }
+          }
+        }
+      }
       this.healClock += dt;
       if (this.healClock >= 1) {
         this.healClock -= 1;
@@ -609,16 +860,16 @@
         }
       }
       this.enemies = this.enemies.filter(e => e.hp > 0);
-      this.bullets = this.bullets.filter(b => !b.dead && b.y > -20 && b.x > -25 && b.x < 505);
+      this.bullets = this.bullets.filter(b => !b.dead && (b.weapon === 'fuma' || b.y > -20 && b.x > -25 && b.x < 505));
       for (const e of this.effects) {
         e.life -= dt;
       }
       this.effects = this.effects.filter(e => e.life > 0);
     }
   }
-  if (typeof module !== "undefined") {
+  if (typeof module !== 'undefined') {
     module.exports = DefenseGame;
   } else {
     root.DefenseGame = DefenseGame;
   }
-})(typeof window !== "undefined" ? window : globalThis);
+})(typeof window !== 'undefined' ? window : globalThis);

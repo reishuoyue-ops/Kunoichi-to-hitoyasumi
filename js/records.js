@@ -4,8 +4,8 @@
       this.storage = storage;
       this.data = {};
       try {
-        const saved = JSON.parse(storage?.getItem("kunoichi-records-v1") || "{}");
-        for (const key of ["red", "blue", "green", "yuzu"]) {
+        const saved = JSON.parse(storage?.getItem('kunoichi-records-v1') || '{}');
+        for (const key of ['red', 'blue', 'green', 'yuzu', 'fuma']) {
           const r = saved?.[key];
           this.data[key] = {
             score: this.clean(r?.score),
@@ -31,7 +31,7 @@
     }
 
     record(key, score, bosses) {
-      if (!["red", "blue", "green", "yuzu"].includes(key)) {
+      if (!['red', 'blue', 'green', 'yuzu', 'fuma'].includes(key)) {
         return false;
       }
       const old = this.get(key);
@@ -44,12 +44,12 @@
       }
       this.data[key] = next;
       try {
-        this.storage?.setItem("kunoichi-records-v1", JSON.stringify(this.data));
+        this.storage?.setItem('kunoichi-records-v1', JSON.stringify(this.data));
       } catch {}
       return true;
     }
   }
-  if (typeof module !== "undefined") {
+  if (typeof module !== 'undefined') {
     module.exports = GameRecords;
   } else {
     let storage;
@@ -58,4 +58,4 @@
     } catch {}
     root.gameRecords = new GameRecords(storage);
   }
-})(typeof window !== "undefined" ? window : globalThis);
+})(typeof window !== 'undefined' ? window : globalThis);

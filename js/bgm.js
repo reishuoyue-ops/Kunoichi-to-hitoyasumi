@@ -1,25 +1,25 @@
 (() => {
-  "use strict";
+  'use strict';
 
   let ctx;
   let master;
   let unlocked = false;
-  let mode = "idle";
+  let mode = 'idle';
   let duck = 1;
   let hidden = document.hidden;
   let loading;
-  let volume = 0.45;
+  let volume = .45;
   let muted = false;
   try {
-    volume = Math.max(0, Math.min(1, Number(localStorage.getItem("kunoichi-bgm-volume") ?? 0.45)));
-    muted = localStorage.getItem("kunoichi-bgm-muted") === "true";
+    volume = Math.max(0, Math.min(1, Number(localStorage.getItem('kunoichi-bgm-volume') ?? .45)));
+    muted = localStorage.getItem('kunoichi-bgm-muted') === 'true';
   } catch {}
   const tracks = {
     idle: {
-      url: "sound/bgm-idle.wav"
+      url: 'sound/bgm-idle.wav'
     },
     battle: {
-      url: "sound/bgm-battle.wav"
+      url: 'sound/bgm-battle.wav'
     }
   };
 
@@ -34,7 +34,7 @@
     param.linearRampToValueAtTime(value, now + seconds);
   }
 
-  function update(seconds = 0.7) {
+  function update(seconds = .7) {
     if (!ctx) {
       return;
     }
@@ -43,7 +43,7 @@
         ramp(track.gain.gain, !hidden && mode === key ? duck : 0, seconds);
       }
     }
-    ramp(master.gain, muted ? 0 : volume, 0.12);
+    ramp(master.gain, muted ? 0 : volume, .12);
   }
   async function unlock() {
     if (!ctx) {
@@ -80,52 +80,52 @@
             track.source = source;
             update();
           } catch (e) {
-            console.warn("BGMを読み込めなかった", e);
+            console.warn('BGMを読み込めなかった', e);
           }
         }));
       }
       update();
     } catch (e) {
-      console.warn("BGMを開始できなかった", e);
+      console.warn('BGMを開始できなかった', e);
     }
   }
 
   function sync() {
-    document.querySelectorAll("[data-bgm-mute]").forEach(b => {
-      b.textContent = muted ? "BGM OFF" : "BGM ON";
-      b.setAttribute("aria-pressed", String(!muted));
-      b.setAttribute("aria-label", muted ? "BGMをオンにする" : "BGMをミュートする");
+    document.querySelectorAll('[data-bgm-mute]').forEach(b => {
+      b.textContent = muted ? 'BGM OFF' : 'BGM ON';
+      b.setAttribute('aria-pressed', String(!muted));
+      b.setAttribute('aria-label', muted ? 'BGMをオンにする' : 'BGMをミュートする');
     });
-    document.querySelectorAll("[data-bgm-volume]").forEach(i => i.value = String(Math.round(volume * 100)));
+    document.querySelectorAll('[data-bgm-volume]').forEach(i => i.value = String(Math.round(volume * 100)));
     try {
-      localStorage.setItem("kunoichi-bgm-volume", String(volume));
-      localStorage.setItem("kunoichi-bgm-muted", String(muted));
+      localStorage.setItem('kunoichi-bgm-volume', String(volume));
+      localStorage.setItem('kunoichi-bgm-muted', String(muted));
     } catch {}
   }
-  document.querySelectorAll("[data-bgm-mute]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll('[data-bgm-mute]').forEach(b => b.addEventListener('click', () => {
     muted = !muted;
     sync();
     unlock();
     update();
   }));
-  document.querySelectorAll("[data-bgm-volume]").forEach(i => i.addEventListener("input", () => {
+  document.querySelectorAll('[data-bgm-volume]').forEach(i => i.addEventListener('input', () => {
     volume = Number(i.value) / 100;
     sync();
     unlock();
     update();
   }));
-  for (const event of ["pointerdown", "keydown"]) {
+  for (const event of ['pointerdown', 'keydown']) {
     document.addEventListener(event, () => {
-      if (!unlocked || ctx?.state !== "running") {
+      if (!unlocked || ctx?.state !== 'running') {
         unlock();
       }
     }, {
       capture: true
     });
   }
-  document.addEventListener("visibilitychange", () => {
+  document.addEventListener('visibilitychange', () => {
     hidden = document.hidden;
-    update(hidden ? 0.12 : 0.6);
+    update(hidden ? .12 : .6);
   });
   window.gameBgm = {
     setMode(next, level = 1) {
@@ -134,7 +134,7 @@
       }
       mode = next;
       duck = level;
-      update(next === "silent" ? 0.9 : 0.8);
+      update(next === 'silent' ? .9 : .8);
     },
     unlock
   };
