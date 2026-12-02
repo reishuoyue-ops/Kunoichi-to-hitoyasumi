@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#fff8eb">
     <link rel="preload" as="image" href="image/start-cutscene.png">
     <title>くのいちと、ひとやすみ</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=20261201-sweep2">
   </head>
   <body>
     <header>
@@ -29,6 +29,7 @@
         <button id="select-blue" aria-pressed="false">さくら</button>
         <button id="select-green" aria-pressed="false">ゆうぎり</button>
         <button id="select-yuzu" aria-pressed="false">ゆず</button>
+        <button id="select-fuma" aria-pressed="false">さくや</button>
       </div>
       <p id="characterInfo">手裏剣 · 威力Lv.2まで · 神力蓄積2倍（ボス除く）</p>
       <button id="start" type="button">スタート</button>
@@ -61,6 +62,11 @@
             <td id="record-yuzu-score">0</td>
             <td><span id="record-yuzu-bosses">0</span>体</td>
           </tr>
+          <tr>
+            <th>さくや</th>
+            <td id="record-fuma-score">0</td>
+            <td><span id="record-fuma-bosses">0</span>体</td>
+          </tr>
         </tbody>
       </table>
       <p class="credits">©️音読さん　©️効果音ラボ</p>
@@ -85,15 +91,12 @@
       </div>
       <div class="playfield">
         <span id="divineMeter" class="sr-only" role="progressbar" aria-label="神力の蓄積" aria-valuemin="0" aria-valuemax="5000" aria-valuenow="0"></span>
-        <canvas id="battle" width="480" height="720" tabindex="0" aria-label="左右にドラッグして移動。手裏剣は自動発射。HP3。通常敵の突破で1、ボスの突破で2ダメージ。"></canvas>
+        <canvas id="battle" width="480" height="720" tabindex="0" aria-label="左右にドラッグして移動。さくやは長押しで薙ぎ払い、離して射出。押していない間は自動射出。HP3。通常敵の突破で1、ボスの突破で2ダメージ。"></canvas>
         <div id="pauseHelp" hidden role="region" aria-labelledby="pauseHelpTitle">
           <div class="pause-help-card">
             <h2 id="pauseHelpTitle">一時停止</h2>
-            <p class="instructions">ドラッグ・マウス・左右キーで移動 ／ 自動連射<br>HP3 · 通常突破1／ボス突破2ダメージ
-              · ボス撃破で強化<br>敵HP：基本値＋⌊難度÷10⌋<br>難度：600点ごとに上昇 ／
-              通常5点・重装15点・紫盾と僧侶10点・ボス500点<br>青：蛇行 ／ 黄土：斜行 ／ 赤：加速
-              ／ 銀：重装 ／ 紫盾：基本HP3・被ダメージ−3（最低1）・命中可能数2消費<br>白と緑の僧侶：紫盾の後方に出現。基本HP2・半径80pxの自身以外を毎秒1回復（重複なし）</p>
-            <p class="instructions">神力：5,000点分の蓄積で1獲得（最大2）。りんねはボス以外の撃破時の蓄積2倍（ボスは1倍）。爆裂玉は1、ライフ1回復は1消費。<br>ゆず：直撃1→2→3＋爆発は攻撃力＋1（攻撃力1固定）。命中でクナイ消滅。爆発半径50→80→110→140px。弾数強化で0.1秒間隔の最大3連射。爆発は攻撃力＋1で中心2→3→4ダメージ。僧侶は爆発ダメージ無効（直撃は有効）。敵の中心までの距離が半径の⅓以内は100%、⅔以内は75%、外縁は50%（距離減衰後に端数切り上げ）。直撃した敵への爆発は100%（僧侶を除く）。別の爆発は重複し、紫盾の軽減は直撃・爆発へ個別適用し、直撃・爆発とも軽減後に倍率適用。<br>「再開」またはEscキーでゲームに戻る</p>
+            <p class="instructions">ドラッグ・マウス・左右キーで移動 ／ さくやは長押しで薙ぎ払い・未タップで自動射出、他キャラは自動連射<br>HP3 · 通常突破1／ボス突破2ダメージ · ボス撃破で強化<br>敵HP：基本値＋⌊難度÷10⌋<br>難度：600点ごとに上昇 ／ 通常5点・重装15点・紫盾と僧侶10点・ボス500点<br>青：蛇行 ／ 黄土：斜行 ／ 赤：加速 ／ 銀：重装 ／ 紫盾：基本HP3・被ダメージ−3（最低1）・命中可能数2消費<br>白と緑の僧侶：紫盾の後方に出現。基本HP2・半径80pxの自身以外を毎秒1回復（重複なし）</p>
+            <p class="instructions">神力：5,000点分の蓄積で1獲得（最大2）。りんねはボス以外の撃破時の蓄積2倍（ボスは1倍）。爆裂玉は1、ライフ1回復は1消費。<br>ゆず：直撃1→2→3＋爆発は攻撃力＋1（攻撃力1固定）。命中でクナイ消滅。爆発半径50→80→110→140px。弾数強化で0.1秒間隔の最大3連射。爆発は攻撃力＋1で中心2→3→4ダメージ。僧侶は爆発ダメージ無効（直撃は有効）。敵の中心までの距離が半径の⅓以内は100%、⅔以内は75%、外縁は50%（距離減衰後に端数切り上げ）。直撃した敵への爆発は100%（僧侶を除く）。別の爆発は重複し、紫盾の軽減は直撃・爆発へ個別適用し、直撃・爆発とも軽減後に倍率適用。<br>さくや：押したままドラッグで移動。右薙ぎ払いのみ（半径185px）を0.5秒で行い、0.7→0.5秒待機して繰り返す。同じ敵に各薙ぎ払い1回・攻撃力×2。手裏剣は薙ぎ払い中は向き固定、射出後のみ回転。指を離すと中断してキャラ中央から上へ射出。押していない間は画面外へ抜けるたびに自動射出（飛翔中は薙ぎ払い不可、常に1枚）。PCはスペース長押し／離す操作も可能。直径100→150→200px。飛翔速度180→220→260px/秒、敵ごとの再命中は0.200→約0.167→約0.133秒（60fpsで12→10→8フレーム）、飛翔ダメージは攻撃力×2。貫通消費なし。画面上端を抜けた時点で、押していれば次の薙ぎ払い、押していなければ次の自動射出。威力Lv.3まで。<br>「再開」またはEscキーでゲームに戻る</p>
           </div>
         </div>
         <div id="bomCutin" hidden aria-hidden="true">
@@ -158,12 +161,12 @@
         </button>
       </footer>
     </section>
-    <script src="js/characters.js"></script>
-    <script src="js/assets-cache.js"></script>
-    <script src="js/engine.js"></script>
-    <script src="js/bgm.js"></script>
-    <script src="js/records.js"></script>
-    <script src="js/game.js"></script>
-    <script src="js/idle-renderer.js"></script>
+    <script src="js/characters.js?v=20261201-sweep2"></script>
+    <script src="js/assets-cache.js?v=20261201-sweep2"></script>
+    <script src="js/engine.js?v=20261202-enemy-rates"></script>
+    <script src="js/bgm.js?v=20261201-sweep2"></script>
+    <script src="js/records.js?v=20261201-sweep2"></script>
+    <script src="js/game.js?v=20261202-enemy-rates"></script>
+    <script src="js/idle-renderer.js?v=20261201-sweep2"></script>
   </body>
 </html>
