@@ -677,8 +677,7 @@
     }
   }
 
-  function enemy(e) {
-    const view = perspective.enemyAppearance(e);
+  function enemy(e, view) {
     const flash = g.hitEnemies.has(e) ? 1 - (g.time - e.hitAt) / DefenseGame.hitFlashDuration : 0;
     const tint = color => {
       if (flash <= 0) return color;
@@ -750,6 +749,20 @@
     }
     ctx.restore();
     if (e.hp > 0 && (e.boss || e.hp < e.max)) drawEnemyHealth(e, view);
+  }
+
+  function drawEnemies() {
+    const visible = g.enemies.slice();
+    for (const e of g.hitEnemies) {
+      if (e.hp <= 0) visible.push(e);
+    }
+    // A boss has twice the sprite scale. Its feet can be nearer even when its center is higher.
+    const order = visible.map(e => {
+      const view = perspective.enemyAppearance(e);
+      return { e, view, feetY: view.y + (e.boss ? 54 : 27) * view.scale };
+    });
+    order.sort((a, b) => a.feetY - b.feetY);
+    for (const { e, view } of order) enemy(e, view);
   }
 
   function paintScenery() {
@@ -921,13 +934,7 @@
       ctx.fillRect(g.player - 12, playerTop, 24, 58);
     }
     if (charging) drawChargeMeter(playerTop, chargeStage);
-    // Upright enemies are billboards, not ground textures: keep both dimensions
-    // at the depth scale rather than vertically stretching them with the road.
-    for (const e of g.enemies) enemy(e);
-    // Finishing hits fade on the same silhouette, without retaining a collidable enemy.
-    for (const e of g.hitEnemies) {
-      if (e.hp <= 0) enemy(e);
-    }
+    drawEnemies();
     if (g.flash > 0) {
       ctx.fillStyle = 'rgba(180,35,66,' + g.flash + ')';
       ctx.fillRect(0, 0, 480, 720);
