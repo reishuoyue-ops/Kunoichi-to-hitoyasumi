@@ -6,13 +6,14 @@
   const charactersReady = new Map();
   const start = document.getElementById('start');
   const hint = document.getElementById('hint');
-  const controls = [start, ...document.querySelectorAll('.character-select button')];
+  const controls = [start, ...document.querySelectorAll('.character-select button, [data-bgm-mute], [data-bgm-volume], [data-guide-open]')];
   const loadedUrls = new Set();
   const failedUrls = new Map();
+  const backgroundUrl = 'image/battle-castle-causeway.png';
   const allUrls = [...new Set([
     ...Object.values(window.characters).flatMap(assets => Object.entries(assets)
       .filter(([role]) => role !== 'name').map(([, url]) => url)),
-    'image/battle-castle.png',
+    backgroundUrl,
     ...Array.from(document.querySelectorAll('img[src]'), img => img.getAttribute('src'))
     .filter(url => url && !url.startsWith('data:'))
   ])];
@@ -23,6 +24,7 @@
   hint.after(progress);
   let allReady = null;
   let allComplete = false;
+  let loadingAll = false;
 
   function updateProgress() {
     const count = allUrls.filter(url => loadedUrls.has(url)).length;
@@ -105,28 +107,13 @@
     return promise;
   }
 
-  function prepareRear(key, im) {
-    if (key !== 'red') return im;
-    const cut = document.createElement('canvas');
-    cut.width = im.naturalWidth;
-    cut.height = im.naturalHeight;
-    const cx = cut.getContext('2d');
-    cx.drawImage(im, 0, 0);
-    const data = cx.getImageData(0, 0, cut.width, cut.height);
-    for (let i = 0; i < data.data.length; i += 4) {
-      if (data.data[i] > 205 && data.data[i + 1] > 200 && data.data[i + 2] > 180) data.data[i + 3] = 0;
-    }
-    cx.putImageData(data, 0, 0);
-    return cut;
-  }
-
   function readyFor(key) {
     if (!charactersReady.has(key)) {
       const promise = Promise.all(Object.entries(window.characters[key])
         .filter(([role]) => role !== 'name')
         .map(async ([role, url]) => {
           const im = await load(url);
-          if (role === 'rear') rears.set(key, prepareRear(key, im));
+          if (role === 'rear') rears.set(key, im);
         }));
       charactersReady.set(key, promise);
       promise.catch(() => {
@@ -136,7 +123,7 @@
     return charactersReady.get(key);
   }
 
-  const background = load('image/battle-castle.png');
+  const background = load(backgroundUrl);
   background.catch(() => {});
   window.gameAssets = {
     load,
@@ -156,6 +143,9 @@
   hint.after(retry);
 
   async function loadAll(retryFailed = false) {
+    if (loadingAll) return allReady;
+    loadingAll = true;
+    retry.disabled = true;
     controls.forEach(button => button.disabled = true);
     allComplete = false;
     window.gameAssets.isReady = false;
@@ -171,7 +161,7 @@
     idleReady.catch(() => {});
     window.idleImagesReady = idleReady;
     tasks.push(idleReady);
-    window.gameAssets.background = load('image/battle-castle.png');
+    window.gameAssets.background = load(backgroundUrl);
 
     allReady = Promise.allSettled(tasks).then(results => {
       const rejected = results.filter(result => result.status === 'rejected');
@@ -185,6 +175,7 @@
           '読み込めない画像: ' + names.map(url => url + (failedUrls.get(url)?.loadReason === 'timeout' ? '（時間切れ）' : '（取得失敗）')).join('、') :
           '画像の準備に失敗した: ' + error.message;
         retry.hidden = false;
+        retry.disabled = false;
         throw error;
       }
       allComplete = true;
@@ -193,7 +184,7 @@
       progress.hidden = true;
       hint.textContent = 'タップして、話しかける';
       window.dispatchEvent(new CustomEvent('assetsready'));
-    });
+    }).finally(() => { loadingAll = false; });
     window.gameAssets.ready = allReady;
     allReady.catch(error => console.error(error));
     return allReady;

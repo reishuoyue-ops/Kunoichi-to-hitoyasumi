@@ -1,5 +1,16 @@
 (function(root) {
+  const noticeStyles = {
+    info: { duration: 1.25, priority: 0 },
+    opening: { duration: .8, priority: 1 },
+    reinforcement: { duration: 1, priority: 2 },
+    boss: { duration: 1.5, priority: 3 },
+    breach: { duration: 1.5, priority: 4 },
+    result: { duration: 0, priority: 5 }
+  };
+
   class DefenseGame {
+    static hitFlashDuration = .1;
+
     constructor(random = Math.random) {
       this.random = random;
       this.reset();
@@ -8,6 +19,11 @@
     reset(character = 'red') {
       Object.assign(this, {
         character,
+        hiyoriMode: null,
+        hiyoriHeld: false,
+        hiyoriCharge: 0,
+        hiyoriReleaseGlowUntil: 0,
+        hiyoriResumeAt: 0,
         fumaHeld: false,
         fumaReleasePending: false,
         fumaResumeAt: 0,
@@ -37,12 +53,14 @@
         enemies: [],
         bullets: [],
         effects: [],
+        hitEnemies: new Set(),
         over: false,
         paused: false,
         bossActive: false,
         pendingBoss: null,
         notice: '防衛開始',
-        noticeTime: 2,
+        noticeKind: 'opening',
+        noticeTime: noticeStyles.opening.duration,
         flash: 0
       });
     }
@@ -81,9 +99,12 @@
       return { blocker, armored, runner, diagonal, weaver, normal };
     }
 
-    announce(s) {
-      this.notice = s;
-      this.noticeTime = 2.5;
+    announce(message, kind = 'info') {
+      const { duration, priority } = noticeStyles[kind];
+      if (this.noticeTime > 0 && noticeStyles[this.noticeKind].priority > priority) return;
+      this.notice = message;
+      this.noticeKind = kind;
+      this.noticeTime = duration;
     }
 
     spawnEnemy(boss = false, options = {}) {
@@ -154,6 +175,7 @@
         type,
         speed: type === 'armored' ? speed * .58 : type === 'blocker' ? speed * .5 : speed,
         age: 0,
+        entranceDuration: 1,
         vx: (this.random() < .5 ? -1 : 1) * (35 + Math.min(40, t * .25)),
         phase: this.random() * 6.28
       });
@@ -172,7 +194,7 @@
         const returning = !!this.pendingBoss;
         this.pendingBoss = null;
         this.bossActive = true;
-        this.announce(returning ? 'ボス再出現（HP引継ぎ）' : 'ボス出現');
+        this.announce(returning ? 'ボス再出現（HP引き継ぎ）' : 'ボス出現', 'boss');
       }
     }
 
@@ -193,14 +215,24 @@
           y: -35 - i * 36
         });
       }
-      this.announce('編隊接近！');
+      this.announce('増援出現！', 'reinforcement');
     }
 
     moveEnemy(e, dt) {
-      e.age = (e.age || 0) + dt;
+      const previousAge = e.age || 0;
+      e.age = previousAge + dt;
+      // The gate animation moves continuously on the entrance clock. Start
+      // the original route half a second later, preserving its movement steps.
+      const delay = Math.max(0, (e.entranceDuration || 0) - .5);
+      let travelDt = dt;
+      if (previousAge < delay - 1e-9) {
+        travelDt = e.age <= delay + 1e-9 ? 0 : e.age - delay;
+      }
+      const travelAge = (e.travelAge ?? Math.max(0, previousAge - delay)) + travelDt;
+      e.travelAge = travelAge;
       let multiplier = 1;
-      if (e.type === 'runner' && e.age > 1.2) {
-        const cycle = (e.age - 1.2) % 2.8;
+      if (e.type === 'runner' && travelAge > 1.2) {
+        const cycle = (travelAge - 1.2) % 2.8;
         multiplier = (() => {
           if (cycle < .5) {
             return .55;
@@ -211,13 +243,14 @@
           }
         })();
       }
-      e.y += e.speed * dt * multiplier;
+      e.y += e.speed * travelDt * multiplier;
       if (e.boss) {
-        e.x = 240 + Math.sin(this.time * (1.2 + Math.min(.8, this.bosses * .12))) * (125 + Math.min(35, this.bosses * 5));
+        const routeTime = this.time - (e.age - travelAge);
+        e.x = 240 + Math.sin(routeTime * (1.2 + Math.min(.8, this.bosses * .12))) * (125 + Math.min(35, this.bosses * 5));
       } else if (e.type === 'weaver') {
-        e.x = Math.max(22, Math.min(458, e.baseX + Math.sin(e.age * 2.1 + e.phase) * 55));
+        e.x = Math.max(22, Math.min(458, e.baseX + Math.sin(travelAge * 2.1 + e.phase) * 55));
       } else if (e.type === 'diagonal') {
-        e.x += e.vx * dt;
+        e.x += e.vx * travelDt;
         if (e.x < 22) {
           e.x = 22;
           e.vx = Math.abs(e.vx);
@@ -234,6 +267,7 @@
     }
 
     upgradeCap(kind) {
+      if (this.character === 'hiyori') return { pierce: 2, count: 3, power: 3, rate: 2 }[kind];
       if (this.character === 'fuma') {
         return {
           pierce: 2,
@@ -279,6 +313,14 @@
     }
 
     chooseUpgrade(kind) {
+      let branch = null;
+      if (this.character === 'hiyori') {
+        if (kind === 'charge' || kind === 'burst') {
+          branch = kind;
+          if (this.hiyoriMode && this.hiyoriMode !== branch) return false;
+          kind = 'count';
+        } else if (kind === 'count') return false;
+      }
       const limits = {
         pierce: 2,
         count: 3,
@@ -288,12 +330,21 @@
       if (!this.upgradePending || this.over || !Object.hasOwn(limits, kind) || this[kind] >= this.upgradeCap(kind)) {
         return false;
       }
+      if (branch) this.hiyoriMode = branch;
       this[kind] += 1;
       this.level++;
       this.upgradePending = false;
       if (this.character === 'fuma') {
         this.cancelFumaInput();
         this.fumaResumeAt = this.time + .30;
+      }
+      if (this.character === 'hiyori') {
+        this.cancelHiyoriInput();
+        this.burstRemaining = 0;
+        this.burstDelay = null;
+        this.hiyoriResumeAt = this.time + .30;
+        this.announce(({ pierce: '範囲', count: this.hiyoriMode === 'charge' ? 'チャージ' : '連射', power: '威力', rate: '発射間隔' })[kind] + ' 強化！');
+        return true;
       }
       this.announce((this.character === 'fuma' ? {
         pierce: '飛翔',
@@ -320,6 +371,7 @@
       }
       this.spendDivine(1);
       for (const e of this.enemies) {
+        if (this.enemyEntering(e)) continue;
         if (e.boss && e.hp > 0) {
           e.hp /= 2;
         } else if (e.hp > 0 && e.y + e.r >= 0 && e.y - e.r <= 720) {
@@ -335,6 +387,7 @@
     }
 
     fireInterval() {
+      if (this.character === 'hiyori') return [1.2, 1.0, .8][this.rate];
       if (this.character === 'yuzu') {
         return [.60, .50][this.rate];
       }
@@ -352,7 +405,17 @@
       return [15, 30, 45][this.count - 1];
     }
 
+    enemyEntering(e) {
+      return !!e.entranceDuration && (e.age || 0) + 1e-9 < e.entranceDuration;
+    }
+
     hitsEnemy(b, e) {
+      if (this.enemyEntering(e)) return false;
+      if (b.weapon === 'iai') {
+        const y = Math.max(Math.min(b.previousY, b.y), Math.min(Math.max(b.previousY, b.y), e.y));
+        const width = this.hiyoriWidth(b, y) / 2;
+        return Math.hypot(Math.max(0, Math.abs(b.x - e.x) - width), e.y - y) < e.r + 7;
+      }
       if (b.weapon === 'wave') {
         return Math.hypot(Math.max(0, Math.abs(b.x - e.x) - b.halfWidth), b.y - e.y) < e.r + 7;
       } else {
@@ -361,6 +424,7 @@
     }
 
     fire() {
+      if (this.character === 'hiyori') { this.fireHiyori(); return; }
       if (this.character === 'fuma') {
         this.updateFumaInput();
         return;
@@ -403,6 +467,77 @@
         });
       }
     }
+    cancelHiyoriInput() {
+      this.hiyoriHeld = false;
+      this.hiyoriCharge = 0;
+    }
+
+    setHiyoriHeld(held) {
+      if (this.character !== 'hiyori' || this.hiyoriMode !== 'charge') return;
+      if (this.over || this.paused || this.upgradePending || this.cutIn > 0) {
+        this.cancelHiyoriInput();
+        return;
+      }
+      const releasing = this.hiyoriHeld && !held;
+      this.hiyoriHeld = !!held;
+      if (releasing) {
+        if (this.shot <= 1e-9 && this.time + 1e-9 >= this.hiyoriResumeAt) {
+          const stage = Math.min(this.count - 1, Math.floor(this.hiyoriCharge + 1e-9));
+          this.fireHiyori(stage);
+          if (stage > 0) this.hiyoriReleaseGlowUntil = this.time + .18;
+          this.shot = this.fireInterval();
+        }
+        this.hiyoriCharge = 0;
+      }
+    }
+
+    hiyoriChargeInterval() {
+      return [1.0, .8, .6][this.rate];
+    }
+    hiyoriWidth(b, y = b.y) {
+      const max = [80, 100, 120][b.rangeLevel];
+      const width = b.stage > 0 ? max : 60 + (max - 60) * Math.min(1, Math.max(0, (b.startY - y) / (b.startY - 100)));
+      return width * (b.stage === 0 && b.comboIndex > 0 ? .7 : 1);
+    }
+
+    fireHiyori(stage = 0, comboIndex = 0) {
+      const b = {
+        weapon: 'iai', x: this.player, y: 620, previousY: 620, startY: 620,
+        vx: 0, vy: stage > 0 ? -920 : -460,
+        power: this.power, rangeLevel: this.pierce, stage, comboIndex,
+        remaining: 4 + stage * 3, hits: new Set()
+      };
+      b.halfWidth = this.hiyoriWidth(b) / 2;
+      this.bullets.push(b);
+    }
+
+    updateHiyori(dt) {
+      this.shot = Math.max(0, this.shot - dt);
+      if (this.time + 1e-9 < this.hiyoriResumeAt) return;
+      if (this.hiyoriMode === 'charge') {
+        if (this.hiyoriHeld) {
+          if (this.shot <= 1e-9) this.hiyoriCharge = Math.min(this.count - 1, this.hiyoriCharge + dt / this.hiyoriChargeInterval());
+          return;
+        }
+      }
+      if (this.burstDelay !== null) {
+        this.burstDelay -= dt;
+        if (this.burstDelay <= 1e-9) {
+          this.fireHiyori(0, this.count - this.burstRemaining);
+          this.burstRemaining--;
+          this.burstDelay = this.burstRemaining > 0 ? this.burstDelay + .02 : null;
+          if (this.burstRemaining === 0) this.shot = this.fireInterval();
+        }
+      }
+      if (this.shot <= 1e-9) {
+        this.fireHiyori();
+        this.shot = this.fireInterval();
+        this.burstRemaining = this.hiyoriMode === 'burst' ? this.count - 1 : 0;
+        this.burstDelay = this.burstRemaining > 0 ? .08 : null;
+        this.shot += this.burstRemaining > 0 ? .08 + .02 * (this.burstRemaining - 1) : 0;
+      }
+    }
+
     // One persistent weapon: sweep once, then fly until it leaves the screen.
     fumaDiameter() {
       return [100, 150, 200][this.count - 1];
@@ -568,6 +703,7 @@
     }
 
     hitFuma(b, e) {
+      if (this.enemyEntering(e)) return;
       if (b.phase === 'rest') return;
       if (!this.fumaTouches(b, e)) {
         return;
@@ -584,15 +720,16 @@
         b.nextHits.set(e, this.time + b.tickInterval);
       }
       // Apply the damage multiplier after the normal attack/armor calculation.
-      e.hp -= this.hitDamage({
+      this.damageWithImpact(e, this.hitDamage({
         power: b.power
-      }, e) * 2;
+      }, e) * 2);
       if (e.hp <= 0) {
         this.defeat(e);
       }
     }
 
     breach(e) {
+      const previousDamage = this.damage;
       this.damage = Math.min(3, this.damage + (e.boss ? 2 : 1));
       this.flash = .35;
       if (e.boss) {
@@ -606,9 +743,10 @@
       e.hp = 0;
       if (this.damage >= 3) {
         this.over = true;
-        this.announce('GAME OVER');
+        this.announce('GAME OVER', 'result');
       } else {
-        this.announce((e.boss ? 'ボス突破！ 2ダメージ' : '突破された！') + ' 残りHP ' + (3 - this.damage));
+        const label = e.boss ? 'ボスが防衛線を突破' : '防衛線突破';
+        this.announce(label + '　ライフ −' + (this.damage - previousDamage), 'breach');
       }
     }
 
@@ -651,10 +789,11 @@
       const y = b.y;
       const radius = b.explosionRadius;
       // Resolve both impacts before awarding a defeat, including the direct target.
-      target.hp -= this.hitDamage({
+      this.damageWithImpact(target, this.hitDamage({
         power: 1
-      }, target) * b.explosionMultiplier;
+      }, target) * b.explosionMultiplier);
       for (const e of this.enemies) {
+        if (this.enemyEntering(e)) continue;
         if (e !== target && e.hp <= 0) {
           continue;
         }
@@ -676,7 +815,7 @@
               power: 1
             }, e) * (b.explosionMultiplier + 1);
           }
-          e.hp -= Math.ceil(explosionDamage * falloff);
+          this.damageWithImpact(e, Math.ceil(explosionDamage * falloff));
           if (e.hp <= 0) {
             this.defeat(e);
           }
@@ -691,7 +830,22 @@
       });
     }
 
+    damageWithImpact(enemy, damage) {
+      enemy.hp -= damage;
+      if (damage > 0) {
+        enemy.hitAt = this.time;
+        this.hitEnemies.add(enemy);
+      }
+    }
+
     hitDamage(b, e) {
+      if (b.weapon === 'iai') {
+        const distance = Math.max(0, b.startY - b.y);
+        const followUp = b.stage === 0 && b.comboIndex > 0;
+        const multiplier = b.stage > 0 ? 4 : Math.max(0, (followUp ? 15 : 20) - (followUp ? 3 : 4) * Math.floor((distance + 1e-9) / 120)) / 5;
+        const impact = Math.max(1, Math.ceil(b.power * multiplier * [1, 3, 7][b.stage]));
+        return e.type === 'blocker' ? Math.max(1, impact - 3) : impact;
+      }
       const impact = b.power * (b.weapon === 'wave' ? 3 : 1);
       if (e.type === 'blocker') {
         return Math.max(1, impact - 3);
@@ -754,7 +908,9 @@
       this.flash = Math.max(0, this.flash - dt);
       this.bombFlash = Math.max(0, this.bombFlash - dt);
       this.player += (this.target - this.player) * Math.min(1, dt * 14);
-      if (this.character === 'fuma') {
+      if (this.character === 'hiyori') {
+        this.updateHiyori(dt);
+      } else if (this.character === 'fuma') {
         this.fire();
       } else {
         if (this.burstDelay !== null) {
@@ -805,8 +961,10 @@
         if (b.weapon === 'fuma') {
           this.moveFuma(b, dt);
         } else {
+          b.previousY = b.y;
           b.x += b.vx * dt;
           b.y += b.vy * dt;
+          if (b.weapon === 'iai') b.halfWidth = this.hiyoriWidth(b) / 2;
         }
       }
       for (const e of this.enemies.sort((a, b) => b.y - a.y)) {
@@ -826,7 +984,7 @@
             b.hits.add(e);
             b.remaining -= e.type === 'blocker' ? 2 : 1;
             b.dead = b.remaining <= 0;
-            e.hp -= this.hitDamage(b, e);
+            this.damageWithImpact(e, this.hitDamage(b, e));
             if (e.hp <= 0) {
               this.defeat(e);
             }
@@ -865,6 +1023,9 @@
         e.life -= dt;
       }
       this.effects = this.effects.filter(e => e.life > 0);
+      for (const enemy of this.hitEnemies) {
+        if (this.time - enemy.hitAt >= DefenseGame.hitFlashDuration) this.hitEnemies.delete(enemy);
+      }
     }
   }
   if (typeof module !== 'undefined') {

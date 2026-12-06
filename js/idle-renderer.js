@@ -49,7 +49,7 @@ void main(){vec2 p=uv;float up=clamp((.967-p.y)/.625,0.,1.);float head=exp(-pow(
   }
 
   function image(url, key) {
-    return window.gameAssets.load(url).then(im => fitImage(im, key === 'blue' ? .9 : key === 'yuzu' ? .93 : key === 'red' ? .97 : 1));
+    return window.gameAssets.load(url).then(im => fitImage(im, key === 'hiyori' ? .94 : key === 'blue' ? .9 : key === 'yuzu' ? .93 : key === 'red' ? .97 : 1));
   }
   const cache = new Map();
   let program;

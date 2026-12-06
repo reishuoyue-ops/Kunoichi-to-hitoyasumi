@@ -5,7 +5,7 @@
       this.data = {};
       try {
         const saved = JSON.parse(storage?.getItem('kunoichi-records-v1') || '{}');
-        for (const key of ['red', 'blue', 'green', 'yuzu', 'fuma']) {
+        for (const key of ['red', 'blue', 'green', 'yuzu', 'fuma', 'hiyori']) {
           const r = saved?.[key];
           this.data[key] = {
             score: this.clean(r?.score),
@@ -31,7 +31,7 @@
     }
 
     record(key, score, bosses) {
-      if (!['red', 'blue', 'green', 'yuzu', 'fuma'].includes(key)) {
+      if (!['red', 'blue', 'green', 'yuzu', 'fuma', 'hiyori'].includes(key)) {
         return false;
       }
       const old = this.get(key);

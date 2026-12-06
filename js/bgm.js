@@ -46,6 +46,9 @@
     ramp(master.gain, muted ? 0 : volume, .12);
   }
   async function unlock() {
+    // A gesture on a disabled button still reaches document pointer listeners.
+    // Never start audio downloads/decoding while image preload owns the connection.
+    if (!window.gameAssets?.isReady) return;
     if (!ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) {
@@ -103,12 +106,14 @@
     } catch {}
   }
   document.querySelectorAll('[data-bgm-mute]').forEach(b => b.addEventListener('click', () => {
+    if (!window.gameAssets?.isReady) return;
     muted = !muted;
     sync();
     unlock();
     update();
   }));
   document.querySelectorAll('[data-bgm-volume]').forEach(i => i.addEventListener('input', () => {
+    if (!window.gameAssets?.isReady) return;
     volume = Number(i.value) / 100;
     sync();
     unlock();
