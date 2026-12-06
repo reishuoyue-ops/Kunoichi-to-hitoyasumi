@@ -543,21 +543,82 @@
     ctx.restore();
   }
 
+  function fumaView(x, y, radius) {
+    const point = perspective.project(x, y);
+    const size = radius * perspective.depthScale(y);
+    const wallDistance = Math.abs(y - perspective.line);
+    const rise = Math.max(0, 1 - wallDistance / (y < perspective.line ? 115 : 45));
+    const lift = 28 * rise * rise * (3 - 2 * rise);
+    return { x: point.x, y: Math.min(point.y - lift, 710 - size), groundY: point.y, size, rise };
+  }
+
+  function drawFuma(b) {
+    const { x, y, groundY, size, rise } = fumaView(b.x, b.y, b.radius);
+    ctx.save();
+    if (rise > 0) {
+      ctx.fillStyle = 'rgba(16,13,26,' + .23 * rise + ')';
+      ctx.beginPath();
+      ctx.ellipse(x, groundY + 4, size * .42, size * .10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowColor = '#bcecff';
+    ctx.shadowBlur = 8;
+    const rotation = b.phase === 'flight' ? g.time * 12 : 0;
+    star(x, y, size, rotation, '#454751');
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#eaf3ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, size * .22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSweep(b) {
+    const endAngle = Math.PI * b.age / .50;
+    const fromAngle = Math.max(0, endAngle - Math.PI * .14 / .50);
+    const steps = 8;
+    const first = g.fumaSweepPoint(fromAngle, b.radius, b.sweepStartSide);
+    let from = fumaView(first.x, first.y, b.radius);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 5;
+    for (let i = 0; i < steps; i++) {
+      const angle = fromAngle + (endAngle - fromAngle) * (i + 1) / steps;
+      const point = g.fumaSweepPoint(angle, b.radius, b.sweepStartSide);
+      const to = fumaView(point.x, point.y, b.radius);
+      const edgeFade = Math.min(1, (Math.min(to.x, 480 - to.x) - to.size) / 32);
+      ctx.strokeStyle = 'rgba(184,224,255,' + .48 * (i + 1) / steps * edgeFade + ')';
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+      from = to;
+    }
+    ctx.restore();
+    drawFuma(b);
+  }
+
+  function flightOpacity(b) {
+    return Math.max(0, Math.min(1, (b.y + 20) / (-b.vy * .20)));
+  }
+
   function kunai(b) {
     ctx.save();
     ctx.translate(b.x, b.y);
     ctx.rotate(Math.atan2(b.vx, -b.vy));
     const explosive = b.weapon === 'explosive';
     if (explosive) {
+      const opacity = ctx.globalAlpha;
       for (let i = 0; i < 7; i++) {
         const phase = (g.time * 5 + i / 7) % 1;
         const x = Math.sin(i * 2.4 + g.time * 8) * phase * 11;
         const y = 16 + phase * 30;
-        ctx.globalAlpha = 1 - phase;
+        ctx.globalAlpha = opacity * (1 - phase);
         ctx.fillStyle = i % 2 ? '#ff9e32' : '#ffe58a';
         ctx.fillRect(x - 1.5, y, 3, 3 + phase * 3);
       }
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = opacity;
     }
     ctx.fillStyle = explosive ? '#15151b' : '#c8e8ff';
     ctx.strokeStyle = explosive ? '#68626b' : '#324e7d';
@@ -823,14 +884,38 @@
     if (element.style.opacity !== opacity) element.style.opacity = opacity;
   }
 
+  function drawEffectAccents() {
+    for (const e of g.effects) {
+      const { x, y } = perspective.project(e.x, e.y);
+      const scale = perspective.depthScale(e.y);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = Math.min(1, e.life / (e.type === 'heal' ? .65 : .35));
+      if (e.type === 'explosion') {
+        star(0, 0, 10, g.time * 5, '#fff1b0');
+      } else if (e.type === 'heal') {
+        ctx.fillStyle = '#247c55';
+        ctx.strokeStyle = '#e1f5de';
+        ctx.lineWidth = 2;
+        ctx.font = 'bold 18px system-ui';
+        ctx.textAlign = 'center';
+        const floatY = -22 - (1 - ctx.globalAlpha) * 18;
+        ctx.strokeText('+1', 0, floatY);
+        ctx.fillText('+1', 0, floatY);
+      } else {
+        star(0, 0, (1 - ctx.globalAlpha) * 42, g.time * 5, e.boss ? '#dbad56' : '#b35265');
+      }
+      ctx.restore();
+    }
+  }
+
   function draw() {
     syncPauseHelp();
     syncBattleAnnouncement();
     ctx = screenContext;
     ctx.clearRect(0, 0, 480, 720);
     paintScenery();
-    ctx = worldContext;
-    ctx.clearRect(0, -perspective.worldPadding, worldCanvas.width, worldCanvas.height);
     // Translucent defended area begins at the engine's breach threshold.
     ctx.save();
     ctx.fillStyle = 'rgba(185,45,65,0.12)';
@@ -839,28 +924,24 @@
     ctx.lineWidth = 2;
     ctx.strokeRect(1, 575, 478, 144);
     ctx.restore();
+    const fuma = g.bullets.find(b => b.weapon === 'fuma');
+    if (fuma?.phase === 'sweep') drawSweep(fuma);
+    if (fuma?.phase === 'flight') drawFuma(fuma);
+
+    ctx = worldContext;
+    ctx.clearRect(0, -perspective.worldPadding, worldCanvas.width, worldCanvas.height);
     for (const b of g.bullets) {
-      if (b.weapon === 'fuma') {
-        if (b.phase === 'rest') continue;
-        ctx.save();
-        ctx.shadowColor = '#bcecff';
-        ctx.shadowBlur = 8;
-        const rotation = b.phase === 'flight' ? g.time * 12 : 0;
-        star(b.x, b.y, b.radius, rotation, '#454751');
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = '#eaf3ff';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.radius * .22, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      } else if (b.weapon === 'wave' || b.weapon === 'iai') {
+      if (b.weapon === 'fuma') continue;
+      ctx.save();
+      ctx.globalAlpha = flightOpacity(b);
+      if (b.weapon === 'wave' || b.weapon === 'iai') {
         shockwave(b);
       } else if (b.weapon === 'kunai' || b.weapon === 'explosive') {
         kunai(b);
       } else {
         star(b.x, b.y, 8 + Math.min(4, g.level), g.time * 17 + b.y * .04, g.level > 1 ? '#aa5360' : '#70667e');
       }
+      ctx.restore();
     }
     for (const e of g.effects) {
       if (e.type === 'explosion') {
@@ -873,7 +954,6 @@
         ctx.arc(e.x, e.y, e.radius * (1.15 - e.life / .35 * .15), 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        star(e.x, e.y, 10, g.time * 5, '#fff1b0');
         ctx.restore();
         continue;
       }
@@ -885,16 +965,9 @@
         ctx.beginPath();
         ctx.arc(e.x, e.y, 18 + (1 - e.life / .65) * 18, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = '#247c55';
-        ctx.font = 'bold 18px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillText('+1', e.x, e.y - 22 - (1 - e.life / .65) * 18);
         ctx.restore();
         continue;
       }
-      ctx.globalAlpha = e.life / .35;
-      star(e.x, e.y, (1 - e.life / .35) * 42, g.time * 5, e.boss ? '#dbad56' : '#b35265');
-      ctx.globalAlpha = 1;
     }
     const charging = isHiyoriCharging();
     const chargeStage = charging ? Math.floor(g.hiyoriCharge + 1e-9) : 0;
@@ -913,6 +986,7 @@
     }
     ctx = screenContext;
     perspective.composite(ctx, worldCanvas);
+    drawEffectAccents();
     let playerTop = 625;
     if (rear) {
       ctx.imageSmoothingEnabled = false;

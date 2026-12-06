@@ -7,6 +7,46 @@
     breach: { duration: 1.5, priority: 4 },
     result: { duration: 0, priority: 5 }
   };
+  const defenseLineY = 575;
+  const fumaHandY = 620;
+  const fumaBladeMargin = 10;
+  const nodePerspective = typeof module !== 'undefined' && module.exports ? require('./perspective.js') : null;
+
+  function fumaBladeX(center, offset, y, radius) {
+    const perspective = nodePerspective || root.BattlePerspective;
+    const scale = perspective.depthScale(y);
+    const halfSpan = Math.min(240, (240 - fumaBladeMargin) / scale - radius);
+    const left = 240 - halfSpan;
+    const right = 240 + halfSpan;
+    const anchor = Math.max(left, Math.min(right, center));
+    const room = offset < 0 ? anchor - left : right - anchor;
+    const distance = Math.abs(offset);
+    const easing = Math.min(24, room);
+    const straight = room - easing;
+    if (distance <= straight) return anchor + offset;
+    if (easing === 0) return anchor;
+    const bend = room - easing * Math.exp((straight - distance) / easing);
+    return anchor + Math.sign(offset) * bend;
+  }
+
+  function buildFumaOrbit(originX, direction, radius) {
+    const perspective = nodePerspective || root.BattlePerspective;
+    const roadTop = perspective.project(240, 0).y;
+    const roadStretch = (perspective.line - roadTop) / perspective.line;
+    const turnY = (radius + 8) / roadStretch;
+    const points = [{ x: originX, y: fumaHandY, distance: 0 }];
+    const steps = 96;
+    for (let i = 1; i <= steps; i++) {
+      const angle = 2 * Math.PI * i / steps;
+      const rise = (1 - Math.cos(angle)) / 2;
+      const y = fumaHandY + (turnY - fumaHandY) * rise;
+      const offset = i === steps ? 0 : direction * 60 * Math.sin(angle);
+      const x = fumaBladeX(originX, offset, y, radius);
+      const previous = points[i - 1];
+      points.push({ x, y, distance: previous.distance + Math.hypot(x - previous.x, y - previous.y) });
+    }
+    return points;
+  }
 
   class DefenseGame {
     static hitFlashDuration = .1;
@@ -272,8 +312,8 @@
         return {
           pierce: 2,
           count: 3,
-          power: 4,
-          rate: 1
+          power: 3,
+          rate: 2
         } [kind];
       }
       if (this.character === 'yuzu') {
@@ -336,7 +376,7 @@
       this.upgradePending = false;
       if (this.character === 'fuma') {
         this.cancelFumaInput();
-        this.fumaResumeAt = this.time + .30;
+        this.fumaResumeAt = Math.max(this.fumaResumeAt, this.time + .30);
       }
       if (this.character === 'hiyori') {
         this.cancelHiyoriInput();
@@ -538,7 +578,6 @@
       }
     }
 
-    // One persistent weapon: sweep once, then fly until it leaves the screen.
     fumaDiameter() {
       return [100, 150, 200][this.count - 1];
     }
@@ -547,16 +586,23 @@
       return 185;
     }
 
+    fumaSweepPoint(angle, radius, startSide) {
+      const reach = this.fumaSweepRadius();
+      const y = fumaHandY - Math.sin(angle) * reach;
+      const x = fumaBladeX(this.player, startSide * Math.cos(angle) * reach, y, radius);
+      return { x, y };
+    }
+
     fumaSpeed() {
-      return [180, 220, 260][this.pierce];
+      return 360;
     }
 
     fumaTickInterval() {
-      return [12, 10, 8][this.pierce] / 60;
+      return [9, 6, 4][this.pierce] / 60;
     }
 
     fumaSetInterval() {
-      return [.70, .50][this.rate];
+      return [.50, .40, .30][this.rate];
     }
 
     setFumaHeld(held) {
@@ -604,7 +650,6 @@
       const b = {
         weapon: 'fuma',
         phase: 'sweep',
-        leg: 'right',
         age: 0,
         radius: this.fumaDiameter() / 2,
         power: this.power,
@@ -620,30 +665,52 @@
 
     beginFumaLeg(b) {
       b.phase = 'sweep';
-      b.leg = 'right';
+      b.sweepStartSide = this.fumaTargetSide(enemy => defenseLineY - (enemy.y + enemy.r)) || -1;
       b.age = 0;
       b.sweepHits.clear();
       b.radius = this.fumaDiameter() / 2;
       b.power = this.power;
-      const reach = this.fumaSweepRadius();
-      b.x = this.player - reach;
-      b.y = 620;
-      // Changing the orbit radius must not create a damaging connecting line.
+      const start = this.fumaSweepPoint(0, b.radius, b.sweepStartSide);
+      b.x = start.x;
+      b.y = start.y;
+      // Reset the collision segment when a new sweep starts on either side.
       b.previousX = b.x;
       b.previousY = b.y;
     }
 
+    fumaTargetSide(distanceToTarget) {
+      let offsetToNearest = 0;
+      let nearestDistance = Infinity;
+      for (const enemy of this.enemies) {
+        if (enemy.hp <= 0 || this.enemyEntering(enemy)) continue;
+        const distance = distanceToTarget(enemy);
+        if (distance < nearestDistance) {
+          offsetToNearest = enemy.x - this.player;
+          nearestDistance = distance;
+        }
+      }
+      return Math.sign(offsetToNearest);
+    }
+
     launchFuma() {
+      const targetSide = this.fumaTargetSide(enemy => Math.hypot(enemy.x - this.player, enemy.y - fumaHandY));
+      const direction = targetSide || (this.player <= 240 ? 1 : -1);
+      const radius = this.fumaDiameter() / 2;
+      const handX = fumaBladeX(this.player, 0, fumaHandY, radius);
       this.bullets = this.bullets.filter(b => b.weapon !== 'fuma');
       this.bullets.push({
         weapon: 'fuma',
         phase: 'flight',
         age: 0,
-        x: this.player,
-        y: 620,
-        previousX: this.player,
-        previousY: 620,
-        radius: this.fumaDiameter() / 2,
+        x: handX,
+        y: fumaHandY,
+        previousX: handX,
+        previousY: fumaHandY,
+        orbit: buildFumaOrbit(handX, direction, radius),
+        flightDistance: 0,
+        orbitIndex: 1,
+        caught: false,
+        radius,
         power: this.power,
         speed: this.fumaSpeed(),
         tickInterval: this.fumaTickInterval(),
@@ -659,29 +726,61 @@
       if (b.phase === 'sweep') {
         b.age = Math.min(.50, b.age + dt);
         const progress = b.age / .50;
-        const angle = Math.PI + Math.PI * progress;
-        const reach = this.fumaSweepRadius();
-        b.x = this.player + Math.cos(angle) * reach;
-        b.y = 620 + Math.sin(angle) * reach;
+        const angle = Math.PI * progress;
+        const point = this.fumaSweepPoint(angle, b.radius, b.sweepStartSide);
+        b.x = point.x;
+        b.y = point.y;
       } else if (b.phase === 'rest') {
         b.age += dt;
         b.x = this.player;
-        b.y = 620;
+        b.y = fumaHandY;
         b.previousX = b.x;
         b.previousY = b.y;
       } else {
-        b.y -= b.speed * dt;
-        if (b.y + b.radius < 0) b.dead = true;
+        this.moveFumaFlight(b, dt);
+      }
+    }
+
+    moveFumaFlight(b, dt) {
+      const { orbit } = b;
+      const last = orbit.length - 1;
+      const totalDistance = orbit[last].distance;
+      const step = b.speed * dt;
+      b.flightDistance = Math.min(totalDistance, b.flightDistance + step);
+      while (b.orbitIndex < last && orbit[b.orbitIndex].distance < b.flightDistance) b.orbitIndex++;
+      const from = orbit[b.orbitIndex - 1];
+      const to = orbit[b.orbitIndex];
+      const fraction = (b.flightDistance - from.distance) / (to.distance - from.distance);
+      const x = from.x + (to.x - from.x) * fraction;
+      const y = from.y + (to.y - from.y) * fraction;
+
+      // Ease into the current hand position over the last 140px. If the hand
+      // moves farther, finish the catch at the same speed before reusing it.
+      const catchProgress = Math.max(0, 1 - (totalDistance - b.flightDistance) / 140);
+      const follow = catchProgress * catchProgress * (3 - 2 * catchProgress);
+      const handX = fumaBladeX(this.player, 0, fumaHandY, b.radius);
+      const targetX = fumaBladeX(x + (handX - orbit[0].x) * follow, 0, y, b.radius);
+      const gap = Math.hypot(targetX - b.x, y - b.y);
+      if (gap <= step + 1e-9) {
+        b.x = targetX;
+        b.y = y;
+        b.caught = b.flightDistance === totalDistance;
+      } else {
+        b.x += (targetX - b.x) * step / gap;
+        b.y += (y - b.y) * step / gap;
       }
     }
 
     finishFumaPhase(b) {
-      if (b.phase === 'sweep' && b.age >= .50 - 1e-9) {
-        // One rightward sweep, then a harmless wait before starting again.
+      if (b.phase === 'flight' && b.caught) {
+        b.dead = true;
+        this.fumaResumeAt = Math.max(this.fumaResumeAt, this.time + this.fumaSetInterval());
+      } else if (b.phase === 'sweep' && b.age >= .50 - 1e-9) {
+        // A harmless wait separates consecutive sweeps.
         b.phase = 'rest';
         b.age = 0;
         b.x = this.player;
-        b.y = 620;
+        b.y = fumaHandY;
         b.previousX = b.x;
         b.previousY = b.y;
       } else if (b.phase === 'rest' && b.age >= this.fumaSetInterval() - 1e-9 && this.fumaHeld) {
@@ -720,9 +819,8 @@
         b.nextHits.set(e, this.time + b.tickInterval);
       }
       // Apply the damage multiplier after the normal attack/armor calculation.
-      this.damageWithImpact(e, this.hitDamage({
-        power: b.power
-      }, e) * 2);
+      const multiplier = b.phase === 'flight' ? 2 : 3;
+      this.damageWithImpact(e, this.hitDamage({ power: b.power }, e) * multiplier);
       if (e.hp <= 0) {
         this.defeat(e);
       }
@@ -993,7 +1091,7 @@
         if (this.upgradePending) {
           break;
         }
-        if (e.hp > 0 && e.y + e.r >= 575) {
+        if (e.hp > 0 && e.y + e.r >= defenseLineY) {
           this.breach(e);
           if (this.over) {
             break;

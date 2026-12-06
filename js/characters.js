@@ -60,7 +60,7 @@ for (const key of ['red', 'blue', 'green', 'yuzu', 'fuma', 'hiyori']) {
       if (key === 'hiyori') {
         return '居合い衝撃波 · 距離で減衰 · チャージ／連射を選択強化';
       } else if (key === 'fuma') {
-        return '風魔手裏剣 · 長押しで右薙ぎ払い／未タップで自動射出 · 無限貫通';
+        return '風魔手裏剣 · 防衛ライン間近の敵を優先して薙ぎ払い';
       } else if (key === 'yuzu') {
         return '爆発クナイ · 直撃1＋爆発 · 爆発範囲Lv.3まで';
       } else if (key === 'green') {

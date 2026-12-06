@@ -40,11 +40,18 @@
     const scale = depthScale(unproject(0, y + .5).y);
     return { y, sourceY: sourceY + worldPadding, sourceHeight, x: width * (1 - scale) / 2, width: width * scale };
   }).filter(row => row.sourceHeight > 0);
-  function composite(ctx, world) {
+  function composite(ctx, world, sidePadding = 0, firstRow = entryY) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    for (const row of rows) ctx.drawImage(world, 0, row.sourceY, width, row.sourceHeight, row.x, row.y, row.width, 1);
-    ctx.drawImage(world, 0, line + worldPadding, width, height - line, 0, line, width, height - line);
+    const sourceWidth = width + sidePadding * 2;
+    for (let index = Math.max(0, firstRow - entryY); index < rows.length; index++) {
+      const row = rows[index];
+      const margin = sidePadding * row.width / width;
+      ctx.drawImage(world, 0, row.sourceY, sourceWidth, row.sourceHeight,
+        row.x - margin, row.y, row.width + margin * 2, 1);
+    }
+    ctx.drawImage(world, 0, line + worldPadding, sourceWidth, height - line,
+      -sidePadding, line, sourceWidth, height - line);
     ctx.restore();
   }
   function enemyAppearance(e) {
@@ -72,7 +79,7 @@
     }
     return { x: point.x, y: point.y, scale };
   }
-  const api = { project, unproject, composite, enemyAppearance, line, farScale, entryY, worldPadding };
+  const api = { project, unproject, depthScale, composite, enemyAppearance, line, farScale, entryY, worldPadding };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BattlePerspective = api;
 })(typeof window !== 'undefined' ? window : globalThis);

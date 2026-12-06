@@ -31,9 +31,10 @@
       rate: { ...basic.rate, metric: '最後の1本からの待ち時間' }
     },
     fuma: {
-      pierce: { title: '飛翔強化', metric: '飛翔速度', icon: 'flight', unit: 'px/秒', read: g => g.fumaSpeed() },
+      pierce: { title: '飛翔強化', metric: '同じ敵への再命中間隔', icon: 'flight', unit: 'F', read: g => Math.round(g.fumaTickInterval() * 60) },
       count: { title: '手裏剣サイズ', metric: '風魔手裏剣の直径', icon: 'star', unit: 'px', read: g => g.fumaDiameter() },
-      rate: { title: '構え速度', metric: '薙ぎ払い後の待ち時間', icon: 'clock', unit: '秒', read: g => g.fumaSetInterval().toFixed(2) }
+      power: { ...basic.power, metric: '攻撃力 ／ 薙ぎ払い×3・飛翔×2' },
+      rate: { title: '構え速度', metric: '薙ぎ払い後・帰還後の待機', icon: 'clock', unit: '秒', read: g => g.fumaSetInterval().toFixed(2) }
     },
     hiyori: {
       pierce: { title: '衝撃波の範囲', metric: '最大幅', icon: 'wave', unit: 'px', read: g => g.hiyoriWidth({ stage: 1, rangeLevel: g.pierce }) },
@@ -62,10 +63,6 @@
     const current = spec.read(game);
     const after = spec.read(next);
     let metric = spec.metric;
-    if (game.character === 'fuma' && kind === 'pierce') {
-      const frames = g => Math.round(g.fumaTickInterval() * 60);
-      metric += ' ／ 再命中 ' + comparison(frames(game), frames(next), maxed) + 'F';
-    }
     if (game.character === 'yuzu' && kind === 'power') {
       metric += ' ／ 直撃 ' + comparison(game.power, next.power, maxed);
     }
