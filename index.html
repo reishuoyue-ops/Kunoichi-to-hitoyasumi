@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#fff8eb">
     <link rel="preload" as="image" href="image/start-cutscene.png">
     <title>くのいちと、ひとやすみ</title>
-    <link rel="stylesheet" href="css/style.css?v=20261205-battle-notices">
+    <link rel="stylesheet" href="css/style.css?v=20261206-battle-home">
   </head>
   <body>
     <header>
@@ -80,12 +80,12 @@
       <canvas id="battle-scenery" aria-hidden="true"></canvas>
       <div class="battle-heading">
         <div class="battle-toolbar">
-          <strong class="battle-title">
-            <svg viewBox="0 0 28 28" aria-hidden="true">
-              <path fill="currentColor" fill-rule="evenodd" d="M14 1l3 9 10 4-10 3-3 10-3-10-10-3 10-4zm0 10.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/>
+          <button class="tool-button" id="home" type="button" aria-label="待機画面に戻る" title="待機画面に戻る">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5M5.5 8.5V21h13V8.5M9.5 21v-7.5h5V21"/>
             </svg>
-            手裏剣の防衛線
-          </strong>
+          </button>
+          <strong class="battle-title">手裏剣の防衛線</strong>
           <div class="battle-tools">
             <details id="battle-sound">
               <summary class="tool-button" aria-label="音量設定" title="音量設定">
@@ -106,11 +106,6 @@
                 <path class="resume-mark" d="m7 3 13 9-13 9z"/>
               </svg>
             </button>
-            <button class="tool-button" id="home" type="button" aria-label="戻る" title="待機画面に戻る">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-                <path d="M9 5 3.5 10.5 9 16m-5.5-5.5H15a5.5 5.5 0 0 1 0 11h-4" transform="translate(0 -1)"/>
-              </svg>
-            </button>
           </div>
         </div>
         <div class="battle-stats">
@@ -126,7 +121,7 @@
         </div>
       </div>
       <div class="playfield">
-        <canvas id="battle" width="480" height="720" tabindex="0" aria-label="左右にドラッグして移動。さくやは長押しで薙ぎ払い、離して射出。押していない間は自動射出。HP3。通常敵の突破で1、ボスの突破で2ダメージ。"></canvas>
+        <canvas id="battle" width="480" height="720" tabindex="0" aria-label="左右にドラッグして移動。さくやは長押しで薙ぎ払い、離して投げると一周して手元に戻る。戻ってからの待機が明けると、長押しで薙ぎ払い、離した状態で自動射出。HP3。通常敵の突破で1、ボスの突破で2ダメージ。"></canvas>
         <div class="battle-announcements" role="status">
           <img id="battle-opening" hidden src="image/battle-opening.webp" width="1050" height="345" alt="防衛開始">
           <div id="battle-notice" hidden>
@@ -329,17 +324,17 @@
         </article>
       </div>
     </section>
-    <script src="js/characters.js?v=20261205-rinne-rear"></script>
+    <script src="js/characters.js?v=20261206-fuma-line-priority"></script>
     <script src="js/assets-cache.js?v=20261205-rinne-rear"></script>
-    <script src="js/engine.js?v=20261205-battle-notices"></script>
+    <script src="js/engine.js?v=20261206-fuma-recovery"></script>
     <script src="js/bgm.js?v=20261202-loading-input"></script>
     <script src="js/records.js?v=20261202-hiyori"></script>
     <script src="js/guide-records.js?v=20261203-guide"></script>
-    <script src="js/character-guide.js?v=20261205-hiyori-charge-glow"></script>
-    <script src="js/perspective.js?v=20261205-shuriken-original"></script>
-    <script src="js/upgrade-menu.js?v=20261205-upgrade-art"></script>
-    <script src="js/pause-help.js?v=20261205-hit-pause"></script>
-    <script src="js/game.js?v=20261206-enemy-depth"></script>
+    <script src="js/character-guide.js?v=20261206-fuma-line-priority"></script>
+    <script src="js/perspective.js?v=20261206-edge-effects"></script>
+    <script src="js/upgrade-menu.js?v=20261206-fuma-flight-hits"></script>
+    <script src="js/pause-help.js?v=20261206-fuma-recovery"></script>
+    <script src="js/game.js?v=20261206-fuma-sweep"></script>
     <script src="js/idle-renderer.js?v=20261202-hiyori94"></script>
   </body>
 </html>
