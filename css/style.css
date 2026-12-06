@@ -1004,8 +1004,6 @@ body.guide-is-open { overflow: hidden !important; }
   background: linear-gradient(to bottom, #171a2ee8 0%, #1e2139e8 70%, #1e213900 100%);
 }
 
-.battle-toolbar,
-.battle-title,
 .battle-tools,
 .battle-stats,
 .score-group,
@@ -1016,33 +1014,31 @@ body.guide-is-open { overflow: hidden !important; }
 }
 
 .battle-toolbar {
-  justify-content: space-between;
+  --battle-tool-size: 44px;
+  --battle-tool-gap: 5px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   gap: 8px;
   padding: 3px 1px;
   border-bottom: 1px solid #c3a77d44;
 }
 
 .battle-title {
-  gap: 8px;
   font: 650 clamp(15px, 3.9vw, 21px)/1.1 ui-serif, "Yu Mincho", "Hiragino Mincho ProN", serif;
   letter-spacing: .06em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.battle-title svg {
-  width: 23px;
-  height: 23px;
-  color: #e9c999;
-  transform: rotate(-13deg);
-}
-
-.battle-tools { gap: 5px; }
+.battle-tools { gap: var(--battle-tool-gap); }
 #battle-sound { position: relative; }
 .tool-button {
   display: grid;
   place-items: center;
-  height: 44px;
-  width: 44px;
+  height: var(--battle-tool-size);
+  width: var(--battle-tool-size);
   margin: 0;
   padding: 0;
   border: 1px solid #bca47eaa;
@@ -1068,7 +1064,7 @@ body.guide-is-open { overflow: hidden !important; }
 .battle-sound-panel {
   position: absolute;
   top: calc(100% + 5px);
-  right: -54px;
+  right: calc(0px - var(--battle-tool-size) - var(--battle-tool-gap));
   z-index: 3;
   gap: 10px;
   padding: 7px 12px;
