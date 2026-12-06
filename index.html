@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#fff8eb">
     <link rel="preload" as="image" href="image/start-cutscene.png">
     <title>くのいちと、ひとやすみ</title>
-    <link rel="stylesheet" href="css/style.css?v=20261201-sweep2">
+    <link rel="stylesheet" href="css/style.css?v=20261205-battle-notices">
   </head>
   <body>
     <header>
@@ -14,9 +14,12 @@
         <img class="home-logo" src="image/title-logo.png" alt="くのいちと、ひとやすみ。">
       </h1>
       <div class="bgm-controls">
-        <button type="button" data-bgm-mute aria-pressed="true">BGM ON</button>
-        <input data-bgm-volume type="range" min="0" max="100" value="45" aria-label="BGM音量">
+        <button disabled type="button" data-bgm-mute aria-pressed="true">BGM ON</button>
+        <input disabled data-bgm-volume type="range" min="0" max="100" value="45" aria-label="BGM音量">
       </div>
+      <nav class="guide-entry" aria-label="ホームメニュー">
+        <button id="open-guide" type="button" data-guide-open disabled>キャラ図鑑</button>
+      </nav>
     </header>
     <main class="stage" id="stage" role="button" tabindex="0" aria-label="くのいちに話しかける">
       <canvas id="canvas" width="1024" height="1024"></canvas>
@@ -25,14 +28,15 @@
     <footer>
       <p id="hint" aria-live="polite">読み込み中…</p>
       <div class="character-select" role="group" aria-label="キャラ選択">
-        <button id="select-red" aria-pressed="true">りんね</button>
-        <button id="select-blue" aria-pressed="false">さくら</button>
-        <button id="select-green" aria-pressed="false">ゆうぎり</button>
-        <button id="select-yuzu" aria-pressed="false">ゆず</button>
-        <button id="select-fuma" aria-pressed="false">さくや</button>
+        <button disabled id="select-red" aria-pressed="true">りんね</button>
+        <button disabled id="select-blue" aria-pressed="false">さくら</button>
+        <button disabled id="select-green" aria-pressed="false">ゆうぎり</button>
+        <button disabled id="select-yuzu" aria-pressed="false">ゆず</button>
+        <button disabled id="select-fuma" aria-pressed="false">さくや</button>
+        <button disabled id="select-hiyori" aria-pressed="false">ひより</button>
       </div>
       <p id="characterInfo">手裏剣 · 威力Lv.2まで · 神力蓄積2倍（ボス除く）</p>
-      <button id="start" type="button">スタート</button>
+      <button disabled id="start" type="button">スタート</button>
       <table class="records" aria-label="キャラ別の最高記録">
         <thead>
           <tr>
@@ -67,66 +71,184 @@
             <td id="record-fuma-score">0</td>
             <td><span id="record-fuma-bosses">0</span>体</td>
           </tr>
+          <tr><th>ひより</th><td id="record-hiyori-score">0</td><td><span id="record-hiyori-bosses">0</span>体</td></tr>
         </tbody>
       </table>
       <p class="credits">©️音読さん　©️効果音ラボ</p>
     </footer>
     <section id="game" hidden aria-label="手裏剣防衛ゲーム">
-      <div class="gamebar">
-        <strong>手裏剣の防衛線</strong>
-        <div class="bgm-controls">
-          <button type="button" data-bgm-mute aria-pressed="true">BGM ON</button>
-          <input data-bgm-volume type="range" min="0" max="100" value="45" aria-label="BGM音量">
-        </div>
-        <div>
-          <button id="pause">一時停止</button>
-          <button id="home">戻る</button>
-        </div>
-      </div>
-      <div class="hud">
-        <span id="lives" aria-label="残りライフ">♥♥♥</span>
-        <span id="score">00000</span>
-        <span id="level">Lv.1</span>
-        <span id="wave">難度 1</span>
-      </div>
-      <div class="playfield">
-        <span id="divineMeter" class="sr-only" role="progressbar" aria-label="神力の蓄積" aria-valuemin="0" aria-valuemax="5000" aria-valuenow="0"></span>
-        <canvas id="battle" width="480" height="720" tabindex="0" aria-label="左右にドラッグして移動。さくやは長押しで薙ぎ払い、離して射出。押していない間は自動射出。HP3。通常敵の突破で1、ボスの突破で2ダメージ。"></canvas>
-        <div id="pauseHelp" hidden role="region" aria-labelledby="pauseHelpTitle">
-          <div class="pause-help-card">
-            <h2 id="pauseHelpTitle">一時停止</h2>
-            <p class="instructions">ドラッグ・マウス・左右キーで移動 ／ さくやは長押しで薙ぎ払い・未タップで自動射出、他キャラは自動連射<br>HP3 · 通常突破1／ボス突破2ダメージ · ボス撃破で強化<br>敵HP：基本値＋⌊難度÷10⌋<br>難度：600点ごとに上昇 ／ 通常5点・重装15点・紫盾と僧侶10点・ボス500点<br>青：蛇行 ／ 黄土：斜行 ／ 赤：加速 ／ 銀：重装 ／ 紫盾：基本HP3・被ダメージ−3（最低1）・命中可能数2消費<br>白と緑の僧侶：紫盾の後方に出現。基本HP2・半径80pxの自身以外を毎秒1回復（重複なし）</p>
-            <p class="instructions">神力：5,000点分の蓄積で1獲得（最大2）。りんねはボス以外の撃破時の蓄積2倍（ボスは1倍）。爆裂玉は1、ライフ1回復は1消費。<br>ゆず：直撃1→2→3＋爆発は攻撃力＋1（攻撃力1固定）。命中でクナイ消滅。爆発半径50→80→110→140px。弾数強化で0.1秒間隔の最大3連射。爆発は攻撃力＋1で中心2→3→4ダメージ。僧侶は爆発ダメージ無効（直撃は有効）。敵の中心までの距離が半径の⅓以内は100%、⅔以内は75%、外縁は50%（距離減衰後に端数切り上げ）。直撃した敵への爆発は100%（僧侶を除く）。別の爆発は重複し、紫盾の軽減は直撃・爆発へ個別適用し、直撃・爆発とも軽減後に倍率適用。<br>さくや：押したままドラッグで移動。右薙ぎ払いのみ（半径185px）を0.5秒で行い、0.7→0.5秒待機して繰り返す。同じ敵に各薙ぎ払い1回・攻撃力×2。手裏剣は薙ぎ払い中は向き固定、射出後のみ回転。指を離すと中断してキャラ中央から上へ射出。押していない間は画面外へ抜けるたびに自動射出（飛翔中は薙ぎ払い不可、常に1枚）。PCはスペース長押し／離す操作も可能。直径100→150→200px。飛翔速度180→220→260px/秒、敵ごとの再命中は0.200→約0.167→約0.133秒（60fpsで12→10→8フレーム）、飛翔ダメージは攻撃力×2。貫通消費なし。画面上端を抜けた時点で、押していれば次の薙ぎ払い、押していなければ次の自動射出。威力Lv.3まで。<br>「再開」またはEscキーでゲームに戻る</p>
+      <canvas id="battle-scenery" aria-hidden="true"></canvas>
+      <div class="battle-heading">
+        <div class="battle-toolbar">
+          <strong class="battle-title">
+            <svg viewBox="0 0 28 28" aria-hidden="true">
+              <path fill="currentColor" fill-rule="evenodd" d="M14 1l3 9 10 4-10 3-3 10-3-10-10-3 10-4zm0 10.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/>
+            </svg>
+            手裏剣の防衛線
+          </strong>
+          <div class="battle-tools">
+            <details id="battle-sound">
+              <summary class="tool-button" aria-label="音量設定" title="音量設定">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/>
+                  <path class="sound-waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/>
+                  <path class="sound-muted" d="m16 9 5 6m0-6-5 6"/>
+                </svg>
+              </summary>
+              <div class="battle-sound-panel bgm-controls">
+                <button disabled type="button" data-bgm-mute aria-pressed="true">BGM ON</button>
+                <input disabled data-bgm-volume type="range" min="0" max="100" value="45" aria-label="BGM音量">
+              </div>
+            </details>
+            <button class="tool-button" id="pause" type="button" aria-controls="pauseHelp" aria-expanded="false" aria-label="一時停止" title="一時停止">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path class="pause-mark" d="M6 4h4v16H6zm8 0h4v16h-4z"/>
+                <path class="resume-mark" d="m7 3 13 9-13 9z"/>
+              </svg>
+            </button>
+            <button class="tool-button" id="home" type="button" aria-label="戻る" title="待機画面に戻る">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                <path d="M9 5 3.5 10.5 9 16m-5.5-5.5H15a5.5 5.5 0 0 1 0 11h-4" transform="translate(0 -1)"/>
+              </svg>
+            </button>
           </div>
         </div>
+        <div class="battle-stats">
+          <span id="lives" role="img" aria-label="残りライフ 3/3">♥♥♥</span>
+          <span class="score-group"><span>スコア</span><b id="score">00000</b></span>
+          <span id="wave">難度 1</span>
+        </div>
+        <div id="level" class="battle-levels" role="group" aria-label="強化レベル">
+          <span id="level-pierce"></span>
+          <span id="level-count"></span>
+          <span id="level-power"></span>
+          <span id="level-rate"></span>
+        </div>
+      </div>
+      <div class="playfield">
+        <canvas id="battle" width="480" height="720" tabindex="0" aria-label="左右にドラッグして移動。さくやは長押しで薙ぎ払い、離して射出。押していない間は自動射出。HP3。通常敵の突破で1、ボスの突破で2ダメージ。"></canvas>
+        <div class="battle-announcements" role="status">
+          <img id="battle-opening" hidden src="image/battle-opening.webp" width="1050" height="345" alt="防衛開始">
+          <div id="battle-notice" hidden>
+            <span class="battle-notice-icon" aria-hidden="true"></span>
+            <span id="battle-notice-text"></span>
+          </div>
+        </div>
+        <section id="pauseHelp" hidden aria-labelledby="pauseHelpTitle">
+          <div class="pause-help-card">
+            <div class="pause-help-heading">
+              <h2 id="pauseHelpTitle">一時停止</h2>
+              <button id="resume-battle" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m7 3 13 9-13 9z"/></svg>
+                再開
+              </button>
+            </div>
+            <div class="pause-help-body">
+              <section class="pause-help-controls" aria-labelledby="pause-character">
+                <h3 id="pause-character"></h3>
+                <p>左右にドラッグ、または ← → キーで移動。</p>
+                <p id="pause-action"></p>
+                <p id="pause-trait"></p>
+              </section>
+              <details id="pause-enemies">
+                <summary>敵の特徴</summary>
+                <ul>
+                  <li>ライフは3。防衛線を突破されると通常敵は1、ボスは2ダメージ。ボス撃破で強化。</li>
+                  <li>青は蛇行、黄土色は斜行、赤は加速、銀は重装。</li>
+                  <li>紫盾は受けるダメージを3軽減（最低1）。貫通を2消費する。</li>
+                  <li>僧侶は紫盾の後方に出現。半径80pxの仲間を毎秒1回復する（重複なし）。爆発クナイの爆風は無効。</li>
+                  <li>難度は600点ごとに上昇し、敵のHPは難度10ごとに1増える。通常5点、重装15点、紫盾と僧侶10点、ボス500点。</li>
+                </ul>
+              </details>
+              <details id="pause-divine">
+                <summary>神力と回復</summary>
+                <ul>
+                  <li>5,000点分の蓄積で神力を1獲得。最大2で、満タン中は蓄積が止まる。</li>
+                  <li>爆裂玉は神力1。回復も神力1でライフを1回復。</li>
+                  <li>りんねはボス以外の撃破時に神力の蓄積が2倍。</li>
+                </ul>
+              </details>
+              <details id="pause-numbers">
+                <summary>詳しい数値</summary>
+                <ul>
+                  <li id="pause-stat-1"></li>
+                  <li id="pause-stat-2"></li>
+                  <li id="pause-stat-3"></li>
+                </ul>
+              </details>
+            </div>
+          </div>
+        </section>
         <div id="bomCutin" hidden aria-hidden="true">
           <img src="image/bom-cutin.png" alt="">
           <strong>BOM</strong>
         </div>
-        <div id="upgrade" hidden role="dialog" aria-modal="true" aria-labelledby="upgradeTitle">
-          <h2 id="upgradeTitle">手裏剣を強化</h2>
-          <p>ひとつ選ぶとゲーム再開</p>
-          <button id="up-pierce">
-            <strong>貫通強化</strong>
-            <span id="value-pierce"></span>
-            <small>+1ごとに、さらに1体を貫通</small>
-          </button>
-          <button id="up-count">
-            <strong>手裏剣増加</strong>
-            <span id="value-count"></span>
-            <small>同時に投げる手裏剣を1枚追加</small>
-          </button>
-          <button id="up-power">
-            <strong>威力増加</strong>
-            <span id="value-power"></span>
-            <small>1発のダメージを1増加</small>
-          </button>
-          <button id="up-rate">
-            <strong>連射速度</strong>
-            <span id="value-rate"></span>
-            <small>発射間隔を短縮（自動では上昇しない）</small>
-          </button>
-          <p>神力：初期0・最大2。5,000点で1獲得。爆裂玉は1、回復は1消費。満タン中は蓄積停止。</p>
+        <div id="upgrade" hidden role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" aria-describedby="upgradeHint">
+          <svg class="upgrade-symbols" aria-hidden="true"><defs>
+              <symbol id="up-icon-wave" viewBox="0 0 32 32"><path d="M3 25c10-1 17-8 19-19M6 27C18 25 25 17 27 8M3 19c6-1 10-5 12-11"/></symbol>
+              <symbol id="up-icon-blade" viewBox="0 0 32 32"><path d="m5 27 6-6m-3-3 6 6m-3-5L27 3c-1 6-5 12-13 19"/></symbol>
+              <symbol id="up-icon-clock" viewBox="0 0 32 32"><path d="M13 3h6m-3 1v4m8 1 2-2m-10 5v6l4 2 M26 19a10 10 0 1 1-20 0 10 10 0 0 1 20 0z"/></symbol>
+              <symbol id="up-icon-star" viewBox="0 0 32 32"><path d="m16 2 3 9 11 5-10 3-4 11-3-10-11-4 10-4z M18 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/></symbol>
+              <symbol id="up-icon-pierce" viewBox="0 0 32 32"><path d="M3 16h23m-6-6 7 6-7 6M8 7v4m0 10v4m6-19v5m0 10v5"/></symbol>
+              <symbol id="up-icon-kunai" viewBox="0 0 32 32"><path d="m6 23 3-6L26 4l-8 18-8 2z M8 26a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/></symbol>
+              <symbol id="up-icon-blast" viewBox="0 0 32 32"><path d="m17 2 2 9 8-4-4 8 7 4-10 1 1 9-7-6-6 6 1-9-8-2 8-4-3-8 8 5z"/></symbol>
+              <symbol id="up-icon-flight" viewBox="0 0 32 32"><path d="m5 22 21-16-8 18-3-9-10 7z M3 10h7m-8 5h5"/></symbol>
+          </defs></svg>
+          <div class="upgrade-sheet">
+            <div class="upgrade-banner">
+              <span class="upgrade-face-frame">
+                <span id="upgrade-face" class="guide-face"><img id="upgrade-portrait" alt=""></span>
+              </span>
+              <div><h2 id="upgradeTitle"></h2><p id="upgradeHint">ひとつ選んで戦闘再開</p></div>
+            </div>
+            <section class="upgrade-section" aria-labelledby="base-upgrade-heading">
+              <h3 id="base-upgrade-heading">基本強化</h3>
+              <div class="upgrade-list">
+                <button class="upgrade-row" id="up-pierce" type="button">
+                  <svg class="upgrade-icon" viewBox="0 0 32 32" aria-hidden="true"><use href="#up-icon-star"/></svg>
+                  <span class="upgrade-copy"><strong></strong><small></small></span>
+                  <span class="upgrade-numbers" id="value-pierce"><span class="from"></span><b></b></span>
+                  <span class="upgrade-rank"></span>
+                </button>
+                <button class="upgrade-row" id="up-count" type="button">
+                  <svg class="upgrade-icon" viewBox="0 0 32 32" aria-hidden="true"><use href="#up-icon-star"/></svg>
+                  <span class="upgrade-copy"><strong></strong><small></small></span>
+                  <span class="upgrade-numbers" id="value-count"><span class="from"></span><b></b></span>
+                  <span class="upgrade-rank"></span>
+                </button>
+                <button class="upgrade-row" id="up-power" type="button">
+                  <svg class="upgrade-icon" viewBox="0 0 32 32" aria-hidden="true"><use href="#up-icon-star"/></svg>
+                  <span class="upgrade-copy"><strong></strong><small></small></span>
+                  <span class="upgrade-numbers" id="value-power"><span class="from"></span><b></b></span>
+                  <span class="upgrade-rank"></span>
+                </button>
+                <button class="upgrade-row" id="up-rate" type="button">
+                  <svg class="upgrade-icon" viewBox="0 0 32 32" aria-hidden="true"><use href="#up-icon-star"/></svg>
+                  <span class="upgrade-copy"><strong></strong><small></small></span>
+                  <span class="upgrade-numbers" id="value-rate"><span class="from"></span><b></b></span>
+                  <span class="upgrade-rank"></span>
+                </button>
+              </div>
+            </section>
+            <section class="upgrade-section" id="hiyori-branches" hidden aria-labelledby="branch-heading">
+              <h3 id="branch-heading">居合いの型</h3>
+              <p id="branch-note">選んだ型は、この出撃中は変更できません</p>
+              <div class="branch-grid">
+                  <button class="branch-card" id="up-charge" type="button">
+                    <img src="image/hiyori/upgrade-charge.webp" width="381" height="220" alt="">
+                    <strong>チャージ</strong>
+                    <span class="branch-value" id="value-charge"></span>
+                    <small></small>
+                  </button>
+                  <button class="branch-card" id="up-burst" type="button">
+                    <img src="image/hiyori/upgrade-burst.webp" width="381" height="220" alt="">
+                    <strong>連射</strong>
+                    <span class="branch-value" id="value-burst"></span>
+                    <small></small>
+                  </button>
+              </div>
+            </section>
+          </div>
         </div>
         <div id="intro" hidden tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="introTitle">
           <h2 id="introTitle" aria-live="assertive">Ready</h2>
@@ -142,31 +264,82 @@
           </div>
         </div>
       </div>
-      <footer class="game-footer">
-        <img class="battle-logo" src="image/title-logo.png" alt="くのいちと、ひとやすみ。">
-        <button id="bomb" type="button" disabled aria-label="爆裂玉 神力1消費" title="通常敵を一掃・ボスの残りHPを半分にする">
-          <svg viewbox="0 0 32 32" width="28" height="28" aria-hidden="true">
+      <footer class="battle-actions">
+        <button class="battle-action" id="bomb" type="button" disabled aria-label="爆裂玉 神力1消費" title="通常敵を一掃・ボスの残りHPを半分にする">
+          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
             <path d="M20 9l3-3 3 3-3 3" fill="currentColor"></path>
             <circle cx="14" cy="20" r="10" fill="currentColor"></circle>
             <path d="M25 6c0-3 3-4 4-2M28 2l1 2 2-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
             <path d="M8 17c1-2 3-3 5-3" fill="none" stroke="#a1475d" stroke-width="2" stroke-linecap="round"></path>
           </svg>
           <span>爆裂玉</span>
-          <small>神力1</small>
+          <small>神力 1</small>
         </button>
-        <button id="heal" type="button" disabled title="神力1でライフを1回復。ライフ満タン時は使用不可" aria-label="ライフ1回復 神力1消費">
-          <span aria-hidden="true">♥</span>
+        <div class="divine-display">
+          <div class="divine-caption">神力 <b id="divine-stock">0/2</b></div>
+          <div id="divineMeter" role="progressbar" aria-label="神力の蓄積" aria-valuemin="0" aria-valuemax="10000" aria-valuenow="0">
+            <span><i id="divine-first"></i></span>
+            <span><i id="divine-second"></i></span>
+          </div>
+        </div>
+        <button class="battle-action" id="heal" type="button" disabled title="神力1でライフを1回復。ライフ満タン時は使用不可" aria-label="ライフ1回復 神力1消費">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21 3.2 12.6C-2.7 6.4 5.5-.2 11 5.1l1 1 1-1c5.5-5.3 13.7 1.3 7.8 7.5z"/></svg>
           <span>回復</span>
-          <small>神力1</small>
+          <small>神力 1</small>
         </button>
       </footer>
     </section>
-    <script src="js/characters.js?v=20261201-sweep2"></script>
-    <script src="js/assets-cache.js?v=20261201-sweep2"></script>
-    <script src="js/engine.js?v=20261202-enemy-rates"></script>
-    <script src="js/bgm.js?v=20261201-sweep2"></script>
-    <script src="js/records.js?v=20261201-sweep2"></script>
-    <script src="js/game.js?v=20261202-enemy-rates"></script>
-    <script src="js/idle-renderer.js?v=20261201-sweep2"></script>
+    <section id="character-guide" hidden aria-label="キャラ図鑑">
+      <div class="guide-bar">
+        <strong>キャラ図鑑</strong>
+        <button id="guide-close" type="button">待機画面へ戻る</button>
+      </div>
+      <div class="guide-content">
+        <div id="guide-list">
+          <h2 id="guide-heading" tabindex="-1">くのいちたち</h2>
+          <p class="guide-lead">気になる顔をタップして、ひとりずつ知っていこう。</p>
+          <div id="guide-grid"></div>
+        </div>
+        <article id="guide-detail" hidden>
+          <button id="guide-back" type="button">一覧へ戻る</button>
+          <h2 id="guide-name" tabindex="-1"></h2>
+          <p id="guide-title" class="guide-lead"></p>
+          <div class="guide-detail-layout">
+            <div class="guide-gallery">
+              <div id="guide-art-stage">
+                <img id="guide-art" alt="" draggable="false">
+                <div id="guide-locked" hidden aria-label="未解放のイラスト">？</div>
+              </div>
+              <div class="guide-navigation">
+                <button id="guide-prev" type="button" aria-label="前のイラスト">前へ</button>
+                <p id="guide-page" aria-live="polite"></p>
+                <button id="guide-next" type="button" aria-label="次のイラスト">次へ</button>
+              </div>
+              <p id="guide-unlock-hint" aria-live="polite"></p>
+              <div id="guide-tabs" role="group" aria-label="イラストの種類"></div>
+            </div>
+            <div class="guide-description">
+              <h3>プロフィール</h3>
+              <p id="guide-profile"></p>
+              <dl><dt>得意な武器</dt><dd id="guide-weapon"></dd><dt>性格</dt><dd id="guide-personality"></dd></dl>
+              <h3>戦い方</h3><p id="guide-combat"></p>
+              <p class="guide-note">出発・ゲームオーバー・爆裂の絵は、ゲーム中に見ると解放される。解放状況はこのブラウザーに保存。</p>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+    <script src="js/characters.js?v=20261205-rinne-rear"></script>
+    <script src="js/assets-cache.js?v=20261205-rinne-rear"></script>
+    <script src="js/engine.js?v=20261205-battle-notices"></script>
+    <script src="js/bgm.js?v=20261202-loading-input"></script>
+    <script src="js/records.js?v=20261202-hiyori"></script>
+    <script src="js/guide-records.js?v=20261203-guide"></script>
+    <script src="js/character-guide.js?v=20261205-hiyori-charge-glow"></script>
+    <script src="js/perspective.js?v=20261205-shuriken-original"></script>
+    <script src="js/upgrade-menu.js?v=20261205-upgrade-art"></script>
+    <script src="js/pause-help.js?v=20261205-hit-pause"></script>
+    <script src="js/game.js?v=20261205-battle-meters"></script>
+    <script src="js/idle-renderer.js?v=20261202-hiyori94"></script>
   </body>
 </html>
